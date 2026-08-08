@@ -23,7 +23,7 @@ const baseUrl = process.env.WINBRIDGE_URL || `http://127.0.0.1:${port}`
 const tokenAuthRequired = shouldRequireTokenAuth(process.env)
 
 function usage() {
-  console.log(`Usage:
+  console.log(`用法:
   winbridge start [options]
   winbridge status
   winbridge run <powershell>
@@ -33,23 +33,23 @@ function usage() {
   winbridge install-artifact
   winbridge cancel <job-id>
 
-Environment:
+环境变量:
   WINBRIDGE_URL=http://127.0.0.1:47832
-  WINBRIDGE_PAIRING_CODE=<6 digits>
-  WINBRIDGE_PAIRING_TOKEN=<token>
+  WINBRIDGE_PAIRING_CODE=<6 位数字>
+  WINBRIDGE_PAIRING_TOKEN=<内部 token>
   WINBRIDGE_AUTH_REQUIRED=1
   WINBRIDGE_AUTH=token
   WINBRIDGE_AUTH_DISABLED=1
 
-Start options:
-  --port <number>          Listen port (default: 47832)
-  --host <address>         Listen address (default: 0.0.0.0)
-  --data-dir <path>        Runtime data root
-  --state-dir <path>       State directory
-  --artifacts-dir <path>   Artifact directory
-  --code <6 digits>        Set the browser pairing code
-  --token <token>          Set a pairing token
-  --auth <token|none>      Select authentication mode (default: token)`)
+启动选项:
+  --port <number>          监听端口（默认：47832）
+  --host <address>         监听地址（默认：0.0.0.0）
+  --data-dir <path>        运行数据目录
+  --state-dir <path>       状态目录
+  --artifacts-dir <path>   构建产物目录
+  --code <6 位数字>        设置浏览器配对码
+  --token <token>          设置内部配对 token
+  --auth <token|none>      选择认证模式（默认：token）`)
 }
 
 function readToken() {
@@ -94,11 +94,11 @@ function printJson(value) {
 
 function summarizeStatus(status) {
   const latestAgent = [...status.agents].sort((a, b) => String(b.lastSeenAt).localeCompare(String(a.lastSeenAt)))[0]
-  console.log(`agents: ${status.agents.length}${latestAgent ? ` latest=${latestAgent.username}@${latestAgent.computerName}` : ''}`)
-  console.log(`jobs: ${status.jobs.length}`)
-  console.log(`artifacts: ${status.artifacts.length}`)
-  console.log(`screenshots: ${status.screenshots.length}`)
-  console.log(`logs: ${status.logs.length}`)
+  console.log(`Agent：${status.agents.length}${latestAgent ? `，最近连接=${latestAgent.username}@${latestAgent.computerName}` : ''}`)
+  console.log(`任务：${status.jobs.length}`)
+  console.log(`构建产物：${status.artifacts.length}`)
+  console.log(`截图：${status.screenshots.length}`)
+  console.log(`日志：${status.logs.length}`)
 }
 
 function parseStartOptions(args) {
@@ -107,11 +107,11 @@ function parseStartOptions(args) {
     const option = args[index]
     const value = args[index + 1]
     if (['--port', '--host', '--data-dir', '--state-dir', '--artifacts-dir', '--code', '--token'].includes(option)) {
-      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${option}`)
+      if (!value || value.startsWith('--')) throw new Error(`${option} 缺少参数`)
       if (option === '--port') {
         const parsed = Number(value)
         if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-          throw new Error('Port must be an integer between 1 and 65535')
+          throw new Error('端口必须是 1 到 65535 之间的整数')
         }
         env.WINBRIDGE_PORT = String(parsed)
       }
@@ -120,7 +120,7 @@ function parseStartOptions(args) {
       if (option === '--state-dir') env.WINBRIDGE_STATE_DIR = value
       if (option === '--artifacts-dir') env.WINBRIDGE_ARTIFACTS_DIR = value
       if (option === '--code') {
-        if (!isSixDigitPairingCode(value)) throw new Error('Pairing code must contain exactly 6 digits')
+        if (!isSixDigitPairingCode(value)) throw new Error('配对码必须正好包含 6 位数字')
         env.WINBRIDGE_PAIRING_CODE = value
         delete env.WINBRIDGE_AUTH_DISABLED
       }
@@ -132,19 +132,19 @@ function parseStartOptions(args) {
       continue
     }
     if (option === '--auth') {
-      if (!value || value.startsWith('--')) throw new Error('Missing value for --auth')
+      if (!value || value.startsWith('--')) throw new Error('--auth 缺少参数')
       if (value === 'token') {
         env.WINBRIDGE_AUTH_REQUIRED = '1'
         delete env.WINBRIDGE_AUTH_DISABLED
       } else if (value === 'none') {
         env.WINBRIDGE_AUTH_DISABLED = '1'
       } else {
-        throw new Error('--auth must be token or none')
+        throw new Error('--auth 只能是 token 或 none')
       }
       index += 1
       continue
     }
-    throw new Error(`Unknown start option: ${option}`)
+    throw new Error(`未知的启动选项：${option}`)
   }
   return env
 }
@@ -182,7 +182,7 @@ async function main() {
     }
     if (command === 'run') {
       const script = args.join(' ').trim()
-      if (!script) throw new Error('Missing PowerShell script')
+      if (!script) throw new Error('缺少 PowerShell 脚本')
       printJson(await api('/api/agent/run-powershell', {
         method: 'POST',
         body: JSON.stringify({ title: 'CLI PowerShell', script }),
@@ -207,16 +207,16 @@ async function main() {
     }
     if (command === 'cancel') {
       const jobId = args[0]
-      if (!jobId) throw new Error('Missing job id')
+      if (!jobId) throw new Error('缺少任务 ID')
       printJson(await api('/api/agent/cancel', {
         method: 'POST',
         body: JSON.stringify({ jobId }),
       }))
       return
     }
-    throw new Error(`Unknown command: ${command}`)
+    throw new Error(`未知命令：${command}`)
   } catch (error) {
-    console.error(`winbridge: ${error.message || String(error)}`)
+    console.error(`winbridge：${error.message || String(error)}`)
     process.exitCode = 1
   }
 }

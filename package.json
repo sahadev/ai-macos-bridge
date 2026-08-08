@@ -1,6 +1,6 @@
 {
   "name": "ai-windows-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "A local-first bridge for operating Windows machines from Mac-side AI tools.",
   "bin": {

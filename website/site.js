@@ -27,6 +27,9 @@ const messages = {
       'Keep the Windows PowerShell agent open. Back on Mac, use /console to see agents, messages, screenshots, jobs, logs, and command output.',
     'quick.note':
       'Pair with a six-digit code. Strong credentials stay internal to the browser session, CLI, API, and Windows agent.',
+    'preview.terminal': '$ winbridge run "Get-Process | Select -First 5"\nqueued job 20260613-ops-01\n\n$ winbridge screenshot\ncaptured winbridge-screenshot-20260613.png\n\n$ winbridge run "Start-Process notepad"\nlaunched Windows process...',
+    'quick.step1Code': 'npm install -g ai-windows-bridge\nwinbridge start\n\n# Mac control console:\nhttp://127.0.0.1:47832/console?code=123456\n\n# Windows pairing URL:\nhttp://192.168.0.110:47832/?code=123456',
+    'quick.step3Code': 'winbridge status\nwinbridge run "hostname; whoami"\nwinbridge screenshot',
     'how.eyebrow': 'How it works',
     'how.title': 'One bridge, two machines, a full Windows operation surface.',
     'how.step1Title': 'Start on Mac',
@@ -78,6 +81,9 @@ const messages = {
     'quick.step3Title': '回到 Mac 操作 Windows',
     'quick.step3Body': '保持 Windows PowerShell Agent 窗口打开。回到 Mac 后，用 /console 查看 Agent、消息、截图、Jobs、日志和命令输出。',
     'quick.note': '用户只输入 6 位配对码；浏览器会话、CLI、API 和 Windows Agent 仍由内部高强度凭据保护。',
+    'preview.terminal': '$ winbridge run "Get-Process | Select -First 5"\n任务已加入队列 20260613-ops-01\n\n$ winbridge screenshot\n已捕获 winbridge-screenshot-20260613.png\n\n$ winbridge run "Start-Process notepad"\nWindows 进程已启动……',
+    'quick.step1Code': 'npm install -g ai-windows-bridge\nwinbridge start\n\n# Mac 控制台：\nhttp://127.0.0.1:47832/console?code=123456\n\n# Windows 配对地址：\nhttp://192.168.0.110:47832/?code=123456',
+    'quick.step3Code': 'winbridge status\nwinbridge run "hostname; whoami"\nwinbridge screenshot',
     'how.eyebrow': '工作方式',
     'how.title': '一个桥接工具，两台机器，一个完整的 Windows 操作面。',
     'how.step1Title': '在 Mac 启动',
@@ -131,13 +137,9 @@ function languageFromStorage() {
   }
 }
 
-function languageFromNavigator() {
-  return normalizeLanguage(window.navigator.language)
-}
-
 function resolveInitialLanguage() {
-  const candidates = [languageFromUrl(), languageFromStorage(), languageFromNavigator(), 'en']
-  return candidates.find(isSupportedLanguage) || 'en'
+  const candidates = [languageFromUrl(), languageFromStorage(), 'zh']
+  return candidates.find(isSupportedLanguage) || 'zh'
 }
 
 function persistLanguage(language) {
@@ -149,7 +151,7 @@ function persistLanguage(language) {
 }
 
 function applyLanguage(language) {
-  const dictionary = messages[language] || messages.en
+  const dictionary = messages[language] || messages.zh
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
   document.querySelectorAll('[data-i18n]').forEach((element) => {
     const key = element.getAttribute('data-i18n')

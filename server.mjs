@@ -69,7 +69,7 @@ function loadState() {
 function normalizePort(value) {
   const parsed = Number(value || 47832)
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-    throw new Error('WINBRIDGE_PORT must be an integer between 1 and 65535')
+    throw new Error('WINBRIDGE_PORT 必须是 1 到 65535 之间的整数')
   }
   return parsed
 }
@@ -122,7 +122,7 @@ function resolvePairingToken() {
 function resolvePairingCode() {
   const explicit = String(process.env.WINBRIDGE_PAIRING_CODE || '').trim()
   if (explicit) {
-    if (!isSixDigitPairingCode(explicit)) throw new Error('WINBRIDGE_PAIRING_CODE must contain exactly 6 digits')
+    if (!isSixDigitPairingCode(explicit)) throw new Error('WINBRIDGE_PAIRING_CODE 必须正好包含 6 位数字')
     return explicit
   }
   return formatPairingCode(randomInt(0, 1000000))
@@ -284,13 +284,13 @@ function handleBrowserPage(req, res, url, render) {
     return establishBrowserSession(res, url.pathname)
   }
   if (pairingRequest.decision === pairingCodeDecisions.rateLimited) {
-    return send(res, 429, renderPairingCodePage(req, 'Too many incorrect attempts. Try again in one minute.'), {
+    return send(res, 429, renderPairingCodePage(req, '错误次数过多，请在一分钟后重试。'), {
       'Retry-After': '60',
     })
   }
   if (pairingRequest.decision === pairingCodeDecisions.rejected) {
     recordFailedPairingAttempt(pairingRequest.address)
-    return send(res, 401, renderPairingCodePage(req, 'That pairing code is not correct.'))
+    return send(res, 401, renderPairingCodePage(req, '配对码不正确。'))
   }
   return send(res, 200, renderPairingCodePage(req))
 }
@@ -299,7 +299,7 @@ function renderPairingCodePage(req, errorMessage = '') {
   const urls = lanAddresses().map((address) => publicUrl(address))
   const action = new URL(req.url || '/', `http://${req.headers.host || `localhost:${port}`}`).pathname
   return `<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -320,21 +320,21 @@ function renderPairingCodePage(req, errorMessage = '') {
 <body>
   <main>
     <h1>${productName}</h1>
-    <p>Enter the six-digit code shown on the control computer.</p>
+    <p>请输入控制电脑上显示的 6 位配对码。</p>
     ${errorMessage ? `<p class="error" role="alert">${htmlEscape(errorMessage)}</p>` : ''}
     <form method="get" action="${htmlEscape(action)}">
-      <label for="code">Pairing code</label>
+      <label for="code">配对码</label>
       <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required />
-      <button type="submit">Connect</button>
+      <button type="submit">连接</button>
     </form>
-    <p class="addresses">Visible LAN addresses: ${htmlEscape(urls.join(', ') || 'none')}</p>
+    <p class="addresses">可见的局域网地址：${htmlEscape(urls.join(', ') || '无')}</p>
   </main>
 </body>
 </html>`
 }
 
 function bootstrapCommand(address = 'HOST_IP') {
-  if (!publicKey) return 'SSH bootstrap is unavailable because ssh-keygen is not installed on the host.'
+  if (!publicKey) return 'SSH 初始化不可用，因为控制电脑上未安装 ssh-keygen。'
   return `Set-ExecutionPolicy -Scope Process Bypass -Force; irm '${psSingleQuote(addTokenToUrl(`${publicUrl(address)}/run_bootstrap.ps1`))}' | iex`
 }
 
@@ -343,7 +343,7 @@ function installEnvCommand(address = 'HOST_IP') {
 }
 
 function agentCommand(address = 'HOST_IP') {
-  return `$ErrorActionPreference='Stop'; try { Set-ExecutionPolicy -Scope Process Bypass -Force; $p=Join-Path $env:TEMP 'winbridge-agent.ps1'; Invoke-WebRequest '${psSingleQuote(addTokenToUrl(`${publicUrl(address)}/run_agent.ps1`))}' -UseBasicParsing -OutFile $p; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p; if($LASTEXITCODE -ne 0){ throw "WinBridge AI agent exited with code $LASTEXITCODE" } } catch { Write-Host ''; Write-Host 'WinBridge AI agent failed:' -ForegroundColor Red; Write-Host $_.Exception.ToString(); Read-Host 'Press Enter to close' }`
+  return `$ErrorActionPreference='Stop'; try { Set-ExecutionPolicy -Scope Process Bypass -Force; $p=Join-Path $env:TEMP 'winbridge-agent.ps1'; Invoke-WebRequest '${psSingleQuote(addTokenToUrl(`${publicUrl(address)}/run_agent.ps1`))}' -UseBasicParsing -OutFile $p; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p; if($LASTEXITCODE -ne 0){ throw "WinBridge AI Agent 退出，退出码为 $LASTEXITCODE" } } catch { Write-Host ''; Write-Host 'WinBridge AI Agent 运行失败：' -ForegroundColor Red; Write-Host $_.Exception.ToString(); Read-Host '按 Enter 关闭窗口' }`
 }
 
 function windowsAgentScript(address = 'HOST_IP') {
@@ -356,8 +356,8 @@ function windowsAgentScript(address = 'HOST_IP') {
     "$agentId = \"$env:COMPUTERNAME-$env:USERNAME-\" + ([guid]::NewGuid().ToString('N'))",
     "$registerBody=@{agentId=$agentId;username=$env:USERNAME;computerName=$env:COMPUTERNAME;startedAt=(Get-Date).ToString('o');baseUrl=$u}|ConvertTo-Json -Depth 4",
     'Invoke-RestMethod -Method Post -Uri "$u/api/agent/register" -Headers $headers -ContentType "application/json" -Body $registerBody | Out-Null',
-    "Write-Host \"WinBridge AI agent connected: $agentId\" -ForegroundColor Green",
-    "Write-Host 'Keep this window open while this machine is controlled over the LAN.'",
+    "Write-Host \"WinBridge AI Agent 已连接：$agentId\" -ForegroundColor Green",
+    "Write-Host '通过局域网控制这台电脑时，请保持此窗口打开。'",
     "function Invoke-AgentCommand($command) {",
     "  $exit=0",
     "  $stdout=''",
@@ -400,7 +400,7 @@ function windowsAgentScript(address = 'HOST_IP') {
     "        try { $proc.Kill() } catch { }",
     "        $exit=124",
     "        $timedOut=$true",
-    "        $stderr=\"WinBridge AI command timed out after $([Math]::Round($timeoutMs / 1000)) seconds.\"",
+    "        $stderr=\"WinBridge AI 命令在 $([Math]::Round($timeoutMs / 1000)) 秒后超时。\"",
     "        break",
     "      }",
     "      Start-Sleep -Seconds 5",
@@ -409,7 +409,7 @@ function windowsAgentScript(address = 'HOST_IP') {
     "        try { $proc.Kill() } catch { }",
     "        $exit=130",
     "        $cancelled=$true",
-    "        $stderr='WinBridge AI command cancelled.'",
+    "        $stderr='WinBridge AI 命令已取消。'",
     "        break",
     "      }",
     "    }",
@@ -490,11 +490,11 @@ function windowsLogRunnerScript({ source, scriptName, args = [] }, address = 'HO
     "$diagnostics = @{ arguments = $psi.Arguments; stdoutLength = $stdout.Length; stderrLength = $stderr.Length; runnerError = $diag }",
     `$body=@{source='${psSingleQuote(source)}';username=$env:USERNAME;computerName=$env:COMPUTERNAME;exitCode=$exit;log=[string]$raw;diagnostics=$diagnostics}|ConvertTo-Json -Depth 6`,
     "$uploaded=$false",
-    'try { Invoke-RestMethod -Method Post -Uri "$u/api/log" -Headers $headers -ContentType "application/json" -Body $body | Out-Null; $uploaded=$true } catch { Write-Warning "Failed to upload WinBridge AI log: $($_.Exception.Message)" }',
+    'try { Invoke-RestMethod -Method Post -Uri "$u/api/log" -Headers $headers -ContentType "application/json" -Body $body | Out-Null; $uploaded=$true } catch { Write-Warning "上传 WinBridge AI 日志失败：$($_.Exception.Message)" }',
     "Write-Host ''",
-    "if($uploaded){Write-Host 'Log uploaded to WinBridge AI.'}",
-    "if($exit){Write-Host \"Command failed with exit code $exit.\" -ForegroundColor Red}else{Write-Host 'Command completed successfully.' -ForegroundColor Green}",
-    "Read-Host 'Press Enter to close this window'",
+    "if($uploaded){Write-Host '日志已上传到 WinBridge AI。'}",
+    "if($exit){Write-Host \"命令执行失败，退出码为 $exit。\" -ForegroundColor Red}else{Write-Host '命令执行成功。' -ForegroundColor Green}",
+    "Read-Host '按 Enter 关闭窗口'",
   ].join('\n')
 }
 
@@ -504,7 +504,7 @@ function parseBody(req, maxBytes = 1024 * 1024) {
     req.on('data', (chunk) => {
       data += chunk
       if (data.length > maxBytes) {
-        reject(new Error('Request body too large'))
+        reject(new Error('请求体过大'))
         req.destroy()
       }
     })
@@ -540,7 +540,7 @@ function stripInvalidJsonControls(data) {
 }
 
 function looksLikeAgentFailure(log) {
-  return /Command ".+" not found|RuntimeException|exited with code [1-9]\d*|terminating error|Exception calling/i.test(
+  return /Command ".+" not found|RuntimeException|exited with code [1-9]\d*|退出码为\s*[1-9]\d*|terminating error|Exception calling/i.test(
     String(log || ''),
   )
 }
@@ -634,7 +634,7 @@ function upsertDevice(device, requestAddress) {
     pairedAt: new Date().toISOString(),
   }
   if (!normalized.username || !normalized.computerName || normalized.addresses.length === 0) {
-    throw new Error('Missing username, computerName, or addresses')
+    throw new Error('缺少 username、computerName 或 addresses')
   }
   const index = state.devices.findIndex(
     (existing) => existing.username === normalized.username && existing.computerName === normalized.computerName,
@@ -674,7 +674,7 @@ function normalizeMessageDirection(value) {
 
 function storeMessage(payload, requestAddress) {
   const text = String(payload.text || '').trim()
-  if (!text) throw new Error('Missing message text')
+  if (!text) throw new Error('缺少消息内容')
   const message = {
     id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
     direction: normalizeMessageDirection(payload.direction),
@@ -701,7 +701,7 @@ function upsertAgent(payload, requestAddress) {
     lastSeenAt: new Date().toISOString(),
     queue: [],
   }
-  if (!agent.id) throw new Error('Missing agentId')
+  if (!agent.id) throw new Error('缺少 agentId')
   const index = state.agents.findIndex((candidate) => candidate.id === agent.id)
   if (index >= 0) state.agents[index] = { ...state.agents[index], ...agent, queue: state.agents[index].queue || [] }
   else state.agents.unshift(agent)
@@ -711,14 +711,14 @@ function upsertAgent(payload, requestAddress) {
 
 function findAgent(agentId) {
   const agent = state.agents.find((candidate) => candidate.id === agentId)
-  if (!agent) throw new Error(`Unknown agent: ${agentId}`)
+  if (!agent) throw new Error(`未知 Agent：${agentId}`)
   if (!Array.isArray(agent.queue)) agent.queue = []
   return agent
 }
 
 function defaultAgent() {
   const agent = [...state.agents].sort((a, b) => String(b.lastSeenAt).localeCompare(String(a.lastSeenAt)))[0]
-  if (!agent) throw new Error('No LAN agent connected')
+  if (!agent) throw new Error('没有已连接的局域网 Agent')
   if (!Array.isArray(agent.queue)) agent.queue = []
   return agent
 }
@@ -783,7 +783,7 @@ function setAgentJobResult(payload) {
 
 function cancelAgentJob(jobId) {
   const job = state.jobs.find((candidate) => candidate.id === jobId)
-  if (!job) throw new Error(`Unknown job: ${jobId}`)
+  if (!job) throw new Error(`未知任务：${jobId}`)
   for (const agent of state.agents) {
     if (!Array.isArray(agent.queue)) continue
     agent.queue = agent.queue.filter((command) => command.id !== jobId)
@@ -802,9 +802,9 @@ function cancelAgentJob(jobId) {
 
 function pickDevice(body = {}) {
   const device = state.devices[Number(body.deviceIndex || 0)]
-  if (!device) throw new Error('No paired SSH device available')
+  if (!device) throw new Error('没有可用的已配对 SSH 设备')
   const address = String(body.address || device.addresses[0] || '').trim()
-  if (!address) throw new Error('No address available for paired device')
+  if (!address) throw new Error('已配对设备没有可用地址')
   return { device, address }
 }
 
@@ -834,10 +834,10 @@ function agentPreflightScript() {
     '$commands = "winget", "git", "ssh", "ssh-keygen", "node", "corepack", "pnpm", "python", "py", "rustup", "cargo"',
     'foreach($name in $commands){',
     '  $cmd = Get-Command $name -ErrorAction SilentlyContinue',
-    '  if($cmd){ Write-Host "$name => $($cmd.Source)" } else { Write-Host "$name => MISSING" }',
+    '  if($cmd){ Write-Host "$name => $($cmd.Source)" } else { Write-Host "$name => 缺失" }',
     '}',
     'Write-Host ""',
-    'Write-Host "PATH:"',
+    'Write-Host "PATH 环境变量："',
     '$env:PATH -split ";" | ForEach-Object { Write-Host "  $_" }',
   ].join('\n')
 }
@@ -853,7 +853,7 @@ function agentInstallEnvScript(baseUrl) {
 }
 
 function agentInstallArtifactScript(baseUrl, artifact) {
-  if (!artifact) throw new Error('No installer artifact available')
+  if (!artifact) throw new Error('没有可用的安装构建产物')
   return [
     "$ErrorActionPreference='Stop'",
     `$installerUrl='${psSingleQuote(`${baseUrl}${authenticatedPath(artifact.href)}`)}'`,
@@ -861,19 +861,19 @@ function agentInstallArtifactScript(baseUrl, artifact) {
     "$downloadDir=Join-Path $env:TEMP 'WinBridgeInstaller'",
     "$installer=Join-Path $downloadDir $installerName",
     "New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null",
-    "Write-Host \"Downloading artifact: $installerUrl\"",
+    "Write-Host \"正在下载构建产物：$installerUrl\"",
     "Invoke-WebRequest -UseBasicParsing -Uri $installerUrl -OutFile $installer",
-    "Write-Host (\"Downloaded artifact: {0} ({1:n0} bytes)\" -f $installer, (Get-Item $installer).Length)",
+    "Write-Host (\"构建产物已下载：{0}（{1:n0} 字节）\" -f $installer, (Get-Item $installer).Length)",
     "try { Unblock-File -Path $installer -ErrorAction SilentlyContinue } catch { }",
     "if($installerName -match '\\.msi$'){",
-    "  Write-Host 'Installing MSI silently...'",
+    "  Write-Host '正在静默安装 MSI……'",
     "  $proc=Start-Process msiexec.exe -ArgumentList @('/i', $installer, '/qn', '/norestart') -Wait -PassThru",
     "} else {",
-    "  Write-Host 'Running installer with /S...'",
+    "  Write-Host '正在使用 /S 参数运行安装程序……'",
     "  $proc=Start-Process -FilePath $installer -ArgumentList @('/S') -Wait -PassThru",
     "}",
     "if($proc.ExitCode -ne 0){ throw \"Installer exited with code $($proc.ExitCode)\" }",
-    "Write-Host 'Artifact installation completed successfully.'",
+    "Write-Host '构建产物安装成功。'",
   ].join('\n')
 }
 
@@ -919,17 +919,33 @@ function agentCaptureScreenshotScript(commandId, baseUrl) {
     "  $graphics.Dispose()",
     "  $bitmap.Dispose()",
     "}",
-    "Write-Host (\"Captured screenshot: {0} ({1:n0} bytes)\" -f $file, (Get-Item $file).Length)",
+    "Write-Host (\"截图已生成：{0}（{1:n0} 字节）\" -f $file, (Get-Item $file).Length)",
     "$name=[Uri]::EscapeDataString((Split-Path -Leaf $file))",
     `$uri="$u${psSingleQuote(uploadPath)}"`,
     "if(Get-Command curl.exe -ErrorAction SilentlyContinue){",
     "  & curl.exe --fail --silent --show-error --request POST --connect-timeout 30 --max-time 300 --header 'Content-Type: image/png' --data-binary \"@$file\" $uri | Out-Null",
-    "  if($LASTEXITCODE -ne 0){ throw \"curl.exe failed to upload screenshot with exit code $LASTEXITCODE\" }",
+    "  if($LASTEXITCODE -ne 0){ throw \"curl.exe 上传截图失败，退出码为 $LASTEXITCODE\" }",
     "} else {",
     "  Invoke-WebRequest -TimeoutSec 300 -Method Post -Uri $uri -InFile $file -ContentType 'image/png' | Out-Null",
     "}",
-    "Write-Host 'Screenshot uploaded.'",
+    "Write-Host '截图已上传。'",
   ].join('\n')
+}
+
+function browserLocaleHelpers() {
+  return `
+    const jobStatusLabels = Object.freeze({
+      queued: '排队中',
+      running: '运行中',
+      cancelling: '取消中',
+      cancelled: '已取消',
+      success: '成功',
+      failed: '失败',
+    });
+    function jobStatusLabel(status) {
+      return jobStatusLabels[String(status || '')] || String(status || '');
+    }
+  `
 }
 
 function renderPage(req) {
@@ -940,7 +956,7 @@ function renderPage(req) {
   const agent = agentCommand(hostAddress)
 
   return `<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -1022,116 +1038,117 @@ function renderPage(req) {
 <body>
   <main>
     <section class="hero">
-      <p class="eyebrow">Windows pairing page</p>
-      <h1>Start the Windows LAN Agent.</h1>
-      <p class="muted">Run the generated PowerShell command on this Windows machine, then keep that PowerShell window open so the Mac-side AI can operate Windows.</p>
+      <p class="eyebrow">Windows 配对页面</p>
+      <h1>启动 Windows 局域网 Agent。</h1>
+      <p class="muted">在这台 Windows 电脑上运行生成的 PowerShell 命令，并保持 PowerShell 窗口打开，让 Mac 侧 AI 可以操作 Windows。</p>
     </section>
 
     <section class="agent-primary">
       <div class="agent-header">
         <div>
-          <span class="step-label">Step 1</span>
-          <h2>Copy and run this Agent command</h2>
-          <p class="muted">Click the button, paste the command into Windows PowerShell, and press Enter.</p>
+          <span class="step-label">第 1 步</span>
+          <h2>复制并运行 Agent 命令</h2>
+          <p class="muted">点击按钮复制命令，粘贴到 Windows PowerShell 后按 Enter。</p>
         </div>
-        <button class="primary copy-main" onclick="copyText('agent', this)">Copy Agent Command</button>
+        <button class="primary copy-main" onclick="copyText('agent', this)">复制 Agent 命令</button>
       </div>
-      <textarea id="agent" class="command-box" readonly spellcheck="false" aria-label="Windows LAN Agent command">${htmlEscape(agent)}</textarea>
+      <textarea id="agent" class="command-box" readonly spellcheck="false" aria-label="Windows 局域网 Agent 命令">${htmlEscape(agent)}</textarea>
       <div class="copy-row">
-        <button onclick="copyText('agent', this)">Copy again</button>
+        <button onclick="copyText('agent', this)">再次复制</button>
         <span id="agent-copy-status" class="copy-status" aria-live="polite"></span>
       </div>
       <div class="steps">
-        <article><span>01</span><h3>Copy</h3><p class="muted">Use the primary button above.</p></article>
-        <article><span>02</span><h3>Paste in PowerShell</h3><p class="muted">Run it on this Windows computer.</p></article>
-        <article><span>03</span><h3>Keep it open</h3><p class="muted">The Mac can operate Windows while the Agent stays connected.</p></article>
+        <article><span>01</span><h3>复制</h3><p class="muted">使用上方的主按钮。</p></article>
+        <article><span>02</span><h3>粘贴到 PowerShell</h3><p class="muted">在这台 Windows 电脑上运行。</p></article>
+        <article><span>03</span><h3>保持窗口打开</h3><p class="muted">Agent 保持连接时，Mac 就可以操作 Windows。</p></article>
       </div>
     </section>
 
     <section>
-      <h2>Connection Status</h2>
-      <div id="agents" class="muted">Loading...</div>
+      <h2>连接状态</h2>
+      <div id="agents" class="muted">加载中……</div>
       <p>
-        <button onclick="refreshStatus()">Refresh</button>
-        <button onclick="testAgent()">Test Agent</button>
-        <button onclick="captureScreenshot()">Capture Screenshot</button>
+        <button onclick="refreshStatus()">刷新</button>
+        <button onclick="testAgent()">测试 Agent</button>
+        <button onclick="captureScreenshot()">截取屏幕</button>
       </p>
     </section>
 
     <section>
-      <h2>Send a message to Mac</h2>
-      <p class="muted">Use this when you want to tell the Mac-side operator what happened on Windows.</p>
-      <textarea id="windowsMessage" rows="4" placeholder="Example: Agent is running, but PowerShell asked for permission."></textarea>
+      <h2>向 Mac 发送消息</h2>
+      <p class="muted">需要告诉 Mac 侧操作者 Windows 上发生了什么时，可以在这里发送消息。</p>
+      <textarea id="windowsMessage" rows="4" placeholder="例如：Agent 正在运行，但 PowerShell 请求权限。"></textarea>
       <p>
-        <button class="primary" onclick="sendWindowsMessage()">Send Message</button>
+        <button class="primary" onclick="sendWindowsMessage()">发送消息</button>
       </p>
-      <div id="messages" class="muted">Loading...</div>
+      <div id="messages" class="muted">加载中……</div>
     </section>
 
     <section>
-      <h2>Mac pairing URL</h2>
-      <p class="muted">You are already on this page. These URLs are shown only for checking the address from another Windows browser.</p>
+      <h2>Mac 配对地址</h2>
+      <p class="muted">你已经在这个页面中。下面的地址仅用于从其他 Windows 浏览器确认连接地址。</p>
       <div class="grid">${urls.map((url) => `<pre>${htmlEscape(url)}</pre>`).join('')}</div>
     </section>
 
     <details>
-      <summary>Optional setup commands</summary>
+      <summary>可选配置命令</summary>
       <div class="secondary-actions">
         <div>
-          <h3>Optional SSH Bootstrap</h3>
-          <textarea id="bootstrap" class="command-box" readonly spellcheck="false" aria-label="Optional SSH Bootstrap command">${htmlEscape(bootstrap)}</textarea>
-          <button onclick="copyText('bootstrap', this)">Copy SSH Bootstrap</button>
+          <h3>可选：SSH 初始化</h3>
+          <textarea id="bootstrap" class="command-box" readonly spellcheck="false" aria-label="可选 SSH 初始化命令">${htmlEscape(bootstrap)}</textarea>
+          <button onclick="copyText('bootstrap', this)">复制 SSH 初始化命令</button>
         </div>
         <div>
-          <h3>Optional Build Environment</h3>
-          <textarea id="install" class="command-box" readonly spellcheck="false" aria-label="Optional Build Environment command">${htmlEscape(install)}</textarea>
-          <button onclick="copyText('install', this)">Copy Installer Command</button>
+          <h3>可选：构建环境</h3>
+          <textarea id="install" class="command-box" readonly spellcheck="false" aria-label="可选构建环境命令">${htmlEscape(install)}</textarea>
+          <button onclick="copyText('install', this)">复制安装命令</button>
         </div>
       </div>
     </details>
 
     <section>
-      <h2>Run PowerShell on Windows</h2>
-      <textarea id="customScript" rows="8" placeholder="PowerShell script to run on the connected Windows agent"></textarea>
+      <h2>在 Windows 上运行 PowerShell</h2>
+      <textarea id="customScript" rows="8" placeholder="输入要在已连接 Windows Agent 上运行的 PowerShell 脚本"></textarea>
       <p>
-        <button class="primary" onclick="runPowerShell()">Run PowerShell</button>
-        <button onclick="preflightAgent()">Preflight</button>
-        <button onclick="installEnvViaAgent()">Install Build Env</button>
-        <button class="primary" onclick="installLatestArtifact()">Install Latest Artifact</button>
+        <button class="primary" onclick="runPowerShell()">运行 PowerShell</button>
+        <button onclick="preflightAgent()">环境预检</button>
+        <button onclick="installEnvViaAgent()">安装构建环境</button>
+        <button class="primary" onclick="installLatestArtifact()">安装最新构建产物</button>
       </p>
     </section>
 
     <section>
-      <h2>Artifacts</h2>
-      <div id="artifacts" class="muted">Loading...</div>
+      <h2>构建产物</h2>
+      <div id="artifacts" class="muted">加载中……</div>
     </section>
 
     <section>
-      <h2>Screenshots</h2>
-      <div id="screenshots" class="muted">Loading...</div>
+      <h2>截图</h2>
+      <div id="screenshots" class="muted">加载中……</div>
     </section>
 
     <section>
-      <h2>SSH Devices</h2>
-      <div id="devices" class="muted">Loading...</div>
+      <h2>SSH 设备</h2>
+      <div id="devices" class="muted">加载中……</div>
       <p>
-        <button onclick="testSsh()">Test SSH</button>
+        <button onclick="testSsh()">测试 SSH</button>
       </p>
     </section>
 
     <section>
-      <h2>Uploaded Logs</h2>
-      <textarea id="manualLog" rows="7" placeholder="Paste Windows console output here"></textarea>
-      <p><button onclick="uploadManualLog()">Upload Manual Log</button></p>
-      <div id="logs" class="muted">Loading...</div>
+      <h2>已上传日志</h2>
+      <textarea id="manualLog" rows="7" placeholder="在这里粘贴 Windows 控制台输出"></textarea>
+      <p><button onclick="uploadManualLog()">上传手动日志</button></p>
+      <div id="logs" class="muted">加载中……</div>
     </section>
 
     <section>
-      <h2>Jobs</h2>
-      <div id="jobs" class="muted">Loading...</div>
+      <h2>任务</h2>
+      <div id="jobs" class="muted">加载中……</div>
     </section>
   </main>
   <script>
+    ${browserLocaleHelpers()}
     function showCopyStatus(id, message) {
       const status = document.getElementById(id + '-copy-status');
       if (!status) return;
@@ -1162,7 +1179,7 @@ function renderPage(req) {
     function setButtonCopied(button) {
       const original = button ? button.textContent : '';
       if (!button) return;
-      button.textContent = 'Copied';
+      button.textContent = '已复制';
       window.setTimeout(() => {
         button.textContent = original;
       }, 1400);
@@ -1187,14 +1204,14 @@ function renderPage(req) {
         }
         if (!copied) {
           selectCommand(id);
-          showCopyStatus(id, 'Copy was blocked by the browser. Press Ctrl+C to copy the selected command.');
+          showCopyStatus(id, '浏览器阻止了自动复制，请按 Ctrl+C 复制已选中的命令。');
           return;
         }
         setButtonCopied(button);
-        showCopyStatus(id, 'Copied. Paste it into Windows PowerShell and press Enter.');
+        showCopyStatus(id, '已复制，请粘贴到 Windows PowerShell 后按 Enter。');
       } catch (error) {
         selectCommand(id);
-        showCopyStatus(id, 'Copy was blocked by the browser. Press Ctrl+C to copy the selected command.');
+        showCopyStatus(id, '浏览器阻止了自动复制，请按 Ctrl+C 复制已选中的命令。');
       }
     }
     async function api(path, options = {}) {
@@ -1224,82 +1241,82 @@ function renderPage(req) {
     function renderStatus(status) {
       const artifacts = document.getElementById('artifacts');
       if (!status.artifacts.length) {
-        artifacts.textContent = 'No artifacts yet. Put installers in the artifacts directory.';
+        artifacts.textContent = '暂无构建产物，请将安装包放入构建产物目录。';
       } else {
         artifacts.innerHTML = status.artifacts.map((artifact) => '<div class="item"><strong>' +
           escapeHtml(artifact.name) + '</strong><br><span class="muted">' + formatBytes(artifact.size) +
           ' - ' + escapeHtml(artifact.mtime) + '</span><p><a href="' +
-          escapeHtml(artifact.href) + '">Download</a></p></div>').join('');
+          escapeHtml(artifact.href) + '">下载</a></p></div>').join('');
       }
 
       const screenshots = document.getElementById('screenshots');
       if (!status.screenshots.length) {
-        screenshots.textContent = 'No screenshots yet.';
+        screenshots.textContent = '暂无截图。';
       } else {
         screenshots.innerHTML = status.screenshots.slice(0, 8).map((shot) => '<div class="item"><strong>' +
           escapeHtml(shot.name) + '</strong><br><span class="muted">' + formatBytes(shot.size) +
           ' - ' + escapeHtml(shot.mtime) + '</span><p><a href="' + escapeHtml(shot.href) +
-          '" target="_blank">Open</a></p><img class="shot" alt="Windows screenshot" src="' +
+          '" target="_blank">打开</a></p><img class="shot" alt="Windows 截图" src="' +
           escapeHtml(shot.href) + '" /></div>').join('');
       }
 
       const devices = document.getElementById('devices');
       if (!status.devices.length) {
-        devices.textContent = 'No paired SSH device yet.';
+        devices.textContent = '暂无已配对的 SSH 设备。';
       } else {
         devices.innerHTML = status.devices.map((device) => '<div class="item"><strong>' +
-          escapeHtml(device.username) + '@' + escapeHtml(device.computerName) + '</strong><br>Addresses: ' +
-          escapeHtml(device.addresses.join(', ')) + '<br>Port: ' + escapeHtml(device.port) +
-          '<br>Paired: ' + escapeHtml(device.pairedAt) + '</div>').join('');
+          escapeHtml(device.username) + '@' + escapeHtml(device.computerName) + '</strong><br>地址：' +
+          escapeHtml(device.addresses.join(', ')) + '<br>端口：' + escapeHtml(device.port) +
+          '<br>配对时间：' + escapeHtml(device.pairedAt) + '</div>').join('');
       }
 
       const agents = document.getElementById('agents');
       if (!status.agents.length) {
-        agents.textContent = 'No LAN agent connected yet.';
+        agents.textContent = '暂无已连接的局域网 Agent。';
       } else {
         agents.innerHTML = status.agents.map((agent) => '<div class="item"><strong>' +
           escapeHtml(agent.username || '') + '@' + escapeHtml(agent.computerName || '') +
           '</strong><br>ID: ' + escapeHtml(agent.id) +
-          '<br>Address: ' + escapeHtml(agent.remoteAddress || '') +
-          '<br>Base URL: ' + escapeHtml(agent.baseUrl || '') +
-          '<br>Last seen: ' + escapeHtml(agent.lastSeenAt || '') +
-          '<br>Queued: ' + escapeHtml((agent.queue || []).length) + '</div>').join('');
+          '<br>地址：' + escapeHtml(agent.remoteAddress || '') +
+          '<br>基础地址：' + escapeHtml(agent.baseUrl || '') +
+          '<br>最近在线：' + escapeHtml(agent.lastSeenAt || '') +
+          '<br>排队任务：' + escapeHtml((agent.queue || []).length) + '</div>').join('');
       }
 
       const messages = document.getElementById('messages');
       if (messages) {
         if (!status.messages.length) {
-          messages.textContent = 'No messages yet.';
+          messages.textContent = '暂无消息。';
         } else {
           messages.innerHTML = status.messages.slice(0, 10).map((message) => '<div class="item"><strong>' +
             escapeHtml(message.direction === 'mac' ? 'Mac' : 'Windows') + '</strong> ' +
             escapeHtml(message.author || message.agentId || '') +
             '<br><span class="muted">' + escapeHtml(message.createdAt || '') +
-            (message.remoteAddress ? ' from ' + escapeHtml(message.remoteAddress) : '') +
+            (message.remoteAddress ? '，来源：' + escapeHtml(message.remoteAddress) : '') +
             '</span><p>' + escapeHtml(message.text || '') + '</p></div>').join('');
         }
       }
 
       const logs = document.getElementById('logs');
       if (!status.logs.length) {
-        logs.textContent = 'No uploaded logs yet.';
+        logs.textContent = '暂无已上传日志。';
       } else {
         logs.innerHTML = status.logs.map((entry) => '<div class="item"><strong>' +
-          escapeHtml(entry.source) + '</strong> exit=' + escapeHtml(entry.exitCode) + ' ' +
+          escapeHtml(entry.source) + '</strong> 退出码=' + escapeHtml(entry.exitCode) + ' ' +
           escapeHtml(entry.username || '') + '@' + escapeHtml(entry.computerName || '') +
-          '<br><span class="muted">' + escapeHtml(entry.receivedAt) + ' from ' +
+          '<br><span class="muted">' + escapeHtml(entry.receivedAt) + '，来源：' +
           escapeHtml(entry.remoteAddress || '') + '</span><pre class="log">' +
           escapeHtml(entry.log || '') + '</pre></div>').join('');
       }
 
       const jobs = document.getElementById('jobs');
       if (!status.jobs.length) {
-        jobs.textContent = 'No jobs yet.';
+        jobs.textContent = '暂无任务。';
       } else {
-        jobs.innerHTML = status.jobs.map((job) => '<div class="item"><strong>' + escapeHtml(job.status) +
+        jobs.innerHTML = status.jobs.map((job) => '<div class="item"><strong>' + escapeHtml(jobStatusLabel(job.status)) +
           '</strong> ' + escapeHtml(job.command) + '<br><span class="muted">' + escapeHtml(job.startedAt) +
           (job.finishedAt ? ' - ' + escapeHtml(job.finishedAt) : '') + '</span>' +
-          (isCancellableAgentJob(job) ? '<p><button onclick="cancelAgentJob(\\'' + escapeHtml(job.id) + '\\')">Cancel Agent Job</button></p>' : '') +
+          (isCancellableAgentJob(job) ? '<p><button onclick="cancelAgentJob(\\'' + escapeHtml(job.id) + '\\')">取消 Agent 任务</button></p>' : '') +
           '<pre class="log">' + escapeHtml(job.log || '') + '</pre></div>').join('');
       }
     }
@@ -1308,53 +1325,53 @@ function renderPage(req) {
     }
     async function testSsh() {
       const result = await api('/api/test-ssh', { method: 'POST', body: '{}' });
-      alert(result.output || ('Exit code: ' + result.code));
+      alert(result.output || ('退出码：' + result.code));
       await refreshStatus();
     }
     async function testAgent() {
       const result = await api('/api/agent/test', { method: 'POST', body: '{}' });
-      alert('Queued agent test job ' + result.id);
+      alert('Agent 测试任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function preflightAgent() {
       const result = await api('/api/agent/preflight', { method: 'POST', body: '{}' });
-      alert('Queued preflight job ' + result.id);
+      alert('环境预检任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function installEnvViaAgent() {
       const result = await api('/api/agent/install-env', { method: 'POST', body: '{}' });
-      alert('Queued build environment installation job ' + result.id);
+      alert('构建环境安装任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function captureScreenshot() {
       const result = await api('/api/agent/capture-screenshot', { method: 'POST', body: '{}' });
-      alert('Queued screenshot job ' + result.id);
+      alert('截图任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function installLatestArtifact() {
       const result = await api('/api/agent/install-artifact', { method: 'POST', body: '{}' });
-      alert('Queued artifact installation job ' + result.id);
+      alert('构建产物安装任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function runPowerShell() {
       const textarea = document.getElementById('customScript');
       const script = textarea.value.trim();
       if (!script) {
-        alert('Enter a PowerShell script first.');
+        alert('请先输入 PowerShell 脚本。');
         return;
       }
       const result = await api('/api/agent/run-powershell', {
         method: 'POST',
-        body: JSON.stringify({ title: 'Custom PowerShell', script }),
+        body: JSON.stringify({ title: '自定义 PowerShell', script }),
       });
-      alert('Queued PowerShell job ' + result.id);
+      alert('PowerShell 任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function sendWindowsMessage() {
       const textarea = document.getElementById('windowsMessage');
       const text = textarea.value.trim();
       if (!text) {
-        alert('Enter a message first.');
+        alert('请先输入消息。');
         return;
       }
       await api('/api/message', {
@@ -1372,7 +1389,7 @@ function renderPage(req) {
       const textarea = document.getElementById('manualLog');
       const log = textarea.value.trim();
       if (!log) {
-        alert('Paste log output first.');
+        alert('请先粘贴日志输出。');
         return;
       }
       await api('/api/log', {
@@ -1391,11 +1408,11 @@ function renderPage(req) {
 
 function renderConsolePage() {
   return `<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${productName} Console</title>
+  <title>${productName} 控制台</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -1447,77 +1464,78 @@ function renderConsolePage() {
   <main>
     <header>
       <div>
-        <p class="muted">Mac control console</p>
-        <h1>Operate connected Windows.</h1>
+        <p class="muted">Mac 控制台</p>
+        <h1>操作已连接的 Windows。</h1>
       </div>
       <div class="pairing-code">
-        <span class="muted">Windows pairing code</span>
-        <strong>${htmlEscape(pairingCode || 'Not required')}</strong>
-        <a href="/">Open pairing page</a>
+        <span class="muted">Windows 配对码</span>
+        <strong>${htmlEscape(pairingCode || '无需配对')}</strong>
+        <a href="/">打开配对页面</a>
       </div>
     </header>
 
     <div class="metrics">
-      <div class="metric"><span class="muted">Agents</span><strong id="metricAgents">0</strong></div>
-      <div class="metric"><span class="muted">Jobs</span><strong id="metricJobs">0</strong></div>
-      <div class="metric"><span class="muted">Screenshots</span><strong id="metricScreenshots">0</strong></div>
-      <div class="metric"><span class="muted">Messages</span><strong id="metricMessages">0</strong></div>
+      <div class="metric"><span class="muted">Agent</span><strong id="metricAgents">0</strong></div>
+      <div class="metric"><span class="muted">任务</span><strong id="metricJobs">0</strong></div>
+      <div class="metric"><span class="muted">截图</span><strong id="metricScreenshots">0</strong></div>
+      <div class="metric"><span class="muted">消息</span><strong id="metricMessages">0</strong></div>
     </div>
 
     <div class="console-grid">
       <div class="stack">
         <section>
-          <h2>LAN Agents</h2>
-          <div id="agents" class="muted">Loading...</div>
+          <h2>局域网 Agent</h2>
+          <div id="agents" class="muted">加载中……</div>
           <p>
-            <button onclick="refreshStatus()">Refresh</button>
-            <button onclick="testAgent()">Test Agent</button>
-            <button class="primary" onclick="captureScreenshot()">Capture Screenshot</button>
+            <button onclick="refreshStatus()">刷新</button>
+            <button onclick="testAgent()">测试 Agent</button>
+            <button class="primary" onclick="captureScreenshot()">截取屏幕</button>
           </p>
         </section>
 
         <section>
-          <h2>Message Windows</h2>
-          <textarea id="macMessage" placeholder="Message shown in the shared message stream."></textarea>
-          <p><button class="primary" onclick="sendMacMessage()">Send Message</button></p>
+          <h2>向 Windows 发送消息</h2>
+          <textarea id="macMessage" placeholder="输入要显示在共享消息流中的内容。"></textarea>
+          <p><button class="primary" onclick="sendMacMessage()">发送消息</button></p>
         </section>
 
         <section>
-          <h2>Run PowerShell</h2>
-          <textarea id="customScript" placeholder="PowerShell script to run on the connected Windows agent"></textarea>
+          <h2>运行 PowerShell</h2>
+          <textarea id="customScript" placeholder="输入要在已连接 Windows Agent 上运行的 PowerShell 脚本"></textarea>
           <p>
-            <button class="primary" onclick="runPowerShell()">Run PowerShell</button>
-            <button onclick="preflightAgent()">Preflight</button>
-            <button onclick="installEnvViaAgent()">Install Build Env</button>
-            <button onclick="installLatestArtifact()">Install Latest Artifact</button>
+            <button class="primary" onclick="runPowerShell()">运行 PowerShell</button>
+            <button onclick="preflightAgent()">环境预检</button>
+            <button onclick="installEnvViaAgent()">安装构建环境</button>
+            <button onclick="installLatestArtifact()">安装最新构建产物</button>
           </p>
         </section>
       </div>
 
       <div class="stack">
         <section>
-          <h2>Messages</h2>
-          <div id="messages" class="muted">Loading...</div>
+          <h2>消息</h2>
+          <div id="messages" class="muted">加载中……</div>
         </section>
 
         <section>
-          <h2>Screenshots</h2>
-          <div id="screenshots" class="muted">Loading...</div>
+          <h2>截图</h2>
+          <div id="screenshots" class="muted">加载中……</div>
         </section>
 
         <section>
-          <h2>Jobs</h2>
-          <div id="jobs" class="muted">Loading...</div>
+          <h2>任务</h2>
+          <div id="jobs" class="muted">加载中……</div>
         </section>
 
         <section>
-          <h2>Uploaded Logs</h2>
-          <div id="logs" class="muted">Loading...</div>
+          <h2>已上传日志</h2>
+          <div id="logs" class="muted">加载中……</div>
         </section>
       </div>
     </div>
   </main>
   <script>
+    ${browserLocaleHelpers()}
     async function api(path, options = {}) {
       const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
       const response = await fetch(path, { ...options, headers });
@@ -1547,58 +1565,58 @@ function renderConsolePage() {
 
       const agents = document.getElementById('agents');
       if (!status.agents.length) {
-        agents.textContent = 'No LAN agent connected yet.';
+        agents.textContent = '暂无已连接的局域网 Agent。';
       } else {
         agents.innerHTML = status.agents.map((agent) => '<div class="item"><strong>' +
           escapeHtml(agent.username || '') + '@' + escapeHtml(agent.computerName || '') +
           '</strong><br>ID: ' + escapeHtml(agent.id) +
-          '<br>Address: ' + escapeHtml(agent.remoteAddress || '') +
-          '<br>Last seen: ' + escapeHtml(agent.lastSeenAt || '') +
-          '<br>Queued: ' + escapeHtml((agent.queue || []).length) + '</div>').join('');
+          '<br>地址：' + escapeHtml(agent.remoteAddress || '') +
+          '<br>最近在线：' + escapeHtml(agent.lastSeenAt || '') +
+          '<br>排队任务：' + escapeHtml((agent.queue || []).length) + '</div>').join('');
       }
 
       const messages = document.getElementById('messages');
       if (!status.messages.length) {
-        messages.textContent = 'No messages yet.';
+        messages.textContent = '暂无消息。';
       } else {
         messages.innerHTML = status.messages.map((message) => '<div class="item"><strong>' +
           escapeHtml(message.direction === 'mac' ? 'Mac' : 'Windows') + '</strong> ' +
           escapeHtml(message.author || message.agentId || '') +
           '<br><span class="muted">' + escapeHtml(message.createdAt || '') +
-          (message.remoteAddress ? ' from ' + escapeHtml(message.remoteAddress) : '') +
+          (message.remoteAddress ? '，来源：' + escapeHtml(message.remoteAddress) : '') +
           '</span><p>' + escapeHtml(message.text || '') + '</p></div>').join('');
       }
 
       const screenshots = document.getElementById('screenshots');
       if (!status.screenshots.length) {
-        screenshots.textContent = 'No screenshots yet.';
+        screenshots.textContent = '暂无截图。';
       } else {
         screenshots.innerHTML = '<div class="shots">' + status.screenshots.slice(0, 8).map((shot) => '<div class="item"><strong>' +
           escapeHtml(shot.name) + '</strong><br><span class="muted">' + formatBytes(shot.size) +
           ' - ' + escapeHtml(shot.mtime) + '</span><p><a href="' + escapeHtml(shot.href) +
-          '" target="_blank">Open</a></p><img class="shot" alt="Windows screenshot" src="' +
+          '" target="_blank">打开</a></p><img class="shot" alt="Windows 截图" src="' +
           escapeHtml(shot.href) + '" /></div>').join('') + '</div>';
       }
 
       const jobs = document.getElementById('jobs');
       if (!status.jobs.length) {
-        jobs.textContent = 'No jobs yet.';
+        jobs.textContent = '暂无任务。';
       } else {
-        jobs.innerHTML = status.jobs.map((job) => '<div class="item"><strong>' + escapeHtml(job.status) +
+        jobs.innerHTML = status.jobs.map((job) => '<div class="item"><strong>' + escapeHtml(jobStatusLabel(job.status)) +
           '</strong> ' + escapeHtml(job.command) + '<br><span class="muted">' + escapeHtml(job.startedAt) +
           (job.finishedAt ? ' - ' + escapeHtml(job.finishedAt) : '') + '</span>' +
-          (isCancellableAgentJob(job) ? '<p><button onclick="cancelAgentJob(\\'' + escapeHtml(job.id) + '\\')">Cancel Agent Job</button></p>' : '') +
+          (isCancellableAgentJob(job) ? '<p><button onclick="cancelAgentJob(\\'' + escapeHtml(job.id) + '\\')">取消 Agent 任务</button></p>' : '') +
           '<pre class="log">' + escapeHtml(job.log || '') + '</pre></div>').join('');
       }
 
       const logs = document.getElementById('logs');
       if (!status.logs.length) {
-        logs.textContent = 'No uploaded logs yet.';
+        logs.textContent = '暂无已上传日志。';
       } else {
         logs.innerHTML = status.logs.map((entry) => '<div class="item"><strong>' +
-          escapeHtml(entry.source) + '</strong> exit=' + escapeHtml(entry.exitCode) + ' ' +
+          escapeHtml(entry.source) + '</strong> 退出码=' + escapeHtml(entry.exitCode) + ' ' +
           escapeHtml(entry.username || '') + '@' + escapeHtml(entry.computerName || '') +
-          '<br><span class="muted">' + escapeHtml(entry.receivedAt) + ' from ' +
+          '<br><span class="muted">' + escapeHtml(entry.receivedAt) + '，来源：' +
           escapeHtml(entry.remoteAddress || '') + '</span><pre class="log">' +
           escapeHtml(entry.log || '') + '</pre></div>').join('');
       }
@@ -1610,7 +1628,7 @@ function renderConsolePage() {
       const textarea = document.getElementById('macMessage');
       const text = textarea.value.trim();
       if (!text) {
-        alert('Enter a message first.');
+        alert('请先输入消息。');
         return;
       }
       await api('/api/message', { method: 'POST', body: JSON.stringify({ direction: 'mac', author: 'Mac', text }) });
@@ -1619,41 +1637,41 @@ function renderConsolePage() {
     }
     async function testAgent() {
       const result = await api('/api/agent/test', { method: 'POST', body: '{}' });
-      alert('Queued agent test job ' + result.id);
+      alert('Agent 测试任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function preflightAgent() {
       const result = await api('/api/agent/preflight', { method: 'POST', body: '{}' });
-      alert('Queued preflight job ' + result.id);
+      alert('环境预检任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function installEnvViaAgent() {
       const result = await api('/api/agent/install-env', { method: 'POST', body: '{}' });
-      alert('Queued build environment installation job ' + result.id);
+      alert('构建环境安装任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function captureScreenshot() {
       const result = await api('/api/agent/capture-screenshot', { method: 'POST', body: '{}' });
-      alert('Queued screenshot job ' + result.id);
+      alert('截图任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function installLatestArtifact() {
       const result = await api('/api/agent/install-artifact', { method: 'POST', body: '{}' });
-      alert('Queued artifact installation job ' + result.id);
+      alert('构建产物安装任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function runPowerShell() {
       const textarea = document.getElementById('customScript');
       const script = textarea.value.trim();
       if (!script) {
-        alert('Enter a PowerShell script first.');
+        alert('请先输入 PowerShell 脚本。');
         return;
       }
       const result = await api('/api/agent/run-powershell', {
         method: 'POST',
-        body: JSON.stringify({ title: 'Console PowerShell', script }),
+        body: JSON.stringify({ title: '控制台 PowerShell', script }),
       });
-      alert('Queued PowerShell job ' + result.id);
+      alert('PowerShell 任务已加入队列：' + result.id);
       await refreshStatus();
     }
     async function cancelAgentJob(jobId) {
@@ -1681,7 +1699,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (!isAuthorizedRequest(req, url)) {
-      return send(res, 401, { error: 'Unauthorized. Pair in a browser or provide the internal WinBridge token.' })
+      return send(res, 401, { error: '未授权。请先在浏览器中配对，或提供 WinBridge 内部 token。' })
     }
 
     if (req.method === 'GET' && url.pathname === '/scripts/bootstrap_windows_ssh.ps1') {
@@ -1725,7 +1743,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/run_agent.ps1') {
-      console.log(`Serving LAN agent script to ${normalizeRemoteAddress(req.socket.remoteAddress)}`)
+      console.log(`正在向 ${normalizeRemoteAddress(req.socket.remoteAddress)} 提供局域网 Agent 脚本`)
       return sendText(res, 200, windowsAgentScript(localAddress), 'text/plain; charset=utf-8')
     }
 
@@ -1744,28 +1762,28 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/pair') {
       const body = await parseBody(req)
       const paired = upsertDevice(body, normalizeRemoteAddress(req.socket.remoteAddress))
-      console.log(`Paired ${paired.username}@${paired.computerName}: ${paired.addresses.join(', ')}`)
+      console.log(`已配对 ${paired.username}@${paired.computerName}：${paired.addresses.join(', ')}`)
       return send(res, 200, { ok: true, device: paired })
     }
 
     if (req.method === 'POST' && url.pathname === '/api/log') {
       const body = await parseBody(req, 4 * 1024 * 1024)
       const log = storeLog(body, normalizeRemoteAddress(req.socket.remoteAddress))
-      console.log(`Received Windows log: ${log.source} exit=${log.exitCode}`)
+      console.log(`已收到 Windows 日志：${log.source}，退出码=${log.exitCode}`)
       return send(res, 200, { ok: true })
     }
 
     if (req.method === 'POST' && url.pathname === '/api/message') {
       const body = await parseBody(req)
       const message = storeMessage(body, normalizeRemoteAddress(req.socket.remoteAddress))
-      console.log(`Message ${message.direction}: ${message.text.slice(0, 80)}`)
+      console.log(`消息 ${message.direction}：${message.text.slice(0, 80)}`)
       return send(res, 200, { ok: true, message })
     }
 
     if (req.method === 'POST' && url.pathname === '/api/agent/register') {
       const body = await parseBody(req)
       const agent = upsertAgent(body, normalizeRemoteAddress(req.socket.remoteAddress))
-      console.log(`Agent connected: ${agent.id}`)
+      console.log(`Agent 已连接：${agent.id}`)
       return send(res, 200, { ok: true })
     }
 
@@ -1800,18 +1818,18 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/agent/test') {
-      const job = queueAgentCommand(defaultAgent(), 'Test Agent', agentTestScript())
+      const job = queueAgentCommand(defaultAgent(), '测试 Agent', agentTestScript())
       return send(res, 200, job)
     }
 
     if (req.method === 'POST' && url.pathname === '/api/agent/preflight') {
-      const job = queueAgentCommand(defaultAgent(), 'Preflight', agentPreflightScript())
+      const job = queueAgentCommand(defaultAgent(), '环境预检', agentPreflightScript())
       return send(res, 200, job)
     }
 
     if (req.method === 'POST' && url.pathname === '/api/agent/install-env') {
       const agent = defaultAgent()
-      const job = queueAgentCommand(agent, 'Install Windows Build Environment', agentInstallEnvScript(agentBaseUrl(agent)), {
+      const job = queueAgentCommand(agent, '安装 Windows 构建环境', agentInstallEnvScript(agentBaseUrl(agent)), {
         timeoutMs: 2 * 60 * 60 * 1000,
       })
       return send(res, 200, job)
@@ -1820,7 +1838,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/agent/install-artifact') {
       const agent = defaultAgent()
       const artifact = latestInstaller()
-      const job = queueAgentCommand(agent, 'Install Latest Artifact', agentInstallArtifactScript(agentBaseUrl(agent), artifact), {
+      const job = queueAgentCommand(agent, '安装最新构建产物', agentInstallArtifactScript(agentBaseUrl(agent), artifact), {
         timeoutMs: 30 * 60 * 1000,
       })
       return send(res, 200, job)
@@ -1828,7 +1846,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/agent/capture-screenshot') {
       const agent = defaultAgent()
-      const job = queueAgentCommand(agent, 'Capture Screenshot', '', { timeoutMs: 5 * 60 * 1000 })
+      const job = queueAgentCommand(agent, '截取屏幕', '', { timeoutMs: 5 * 60 * 1000 })
       agent.queue[agent.queue.length - 1].script = agentCaptureScreenshotScript(job.id, agentBaseUrl(agent))
       saveState()
       return send(res, 200, job)
@@ -1837,8 +1855,8 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/agent/run-powershell') {
       const body = await parseBody(req)
       const script = String(body.script || '').trim()
-      if (!script) return send(res, 400, { error: 'Missing script' })
-      const title = String(body.title || 'Custom PowerShell').trim().slice(0, 80) || 'Custom PowerShell'
+      if (!script) return send(res, 400, { error: '缺少脚本' })
+      const title = String(body.title || '自定义 PowerShell').trim().slice(0, 80) || '自定义 PowerShell'
       const timeoutMs = Number(body.timeoutMs || 10 * 60 * 1000)
       const job = queueAgentCommand(defaultAgent(), title, script, { timeoutMs })
       return send(res, 200, job)
@@ -1847,9 +1865,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname.startsWith('/artifacts/')) {
       const filename = path.basename(decodeURIComponent(url.pathname.slice('/artifacts/'.length)))
       const filePath = path.join(artifactsDir, filename)
-      if (!filename || !existsSync(filePath)) return send(res, 404, { error: 'Artifact not found' })
+      if (!filename || !existsSync(filePath)) return send(res, 404, { error: '找不到构建产物' })
       const stat = statSync(filePath)
-      if (!stat.isFile()) return send(res, 404, { error: 'Artifact not found' })
+      if (!stat.isFile()) return send(res, 404, { error: '找不到构建产物' })
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream',
         'Content-Length': stat.size,
@@ -1863,9 +1881,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname.startsWith('/screenshots/')) {
       const filename = path.basename(decodeURIComponent(url.pathname.slice('/screenshots/'.length)))
       const filePath = path.join(screenshotsDir, filename)
-      if (!filename || !existsSync(filePath)) return send(res, 404, { error: 'Screenshot not found' })
+      if (!filename || !existsSync(filePath)) return send(res, 404, { error: '找不到截图' })
       const stat = statSync(filePath)
-      if (!stat.isFile()) return send(res, 404, { error: 'Screenshot not found' })
+      if (!stat.isFile()) return send(res, 404, { error: '找不到截图' })
       res.writeHead(200, {
         'Content-Type': 'image/png',
         'Content-Length': stat.size,
@@ -1877,13 +1895,13 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/agent/screenshot-upload') {
       const filename = path.basename(url.searchParams.get('filename') || '')
-      if (!filename) return send(res, 400, { error: 'Missing filename' })
+      if (!filename) return send(res, 400, { error: '缺少文件名' })
       mkdirSync(screenshotsDir, { recursive: true })
       const outPath = path.join(screenshotsDir, filename)
       const writer = createWriteStream(outPath)
       req.pipe(writer)
       writer.on('finish', () => {
-        console.log(`Downloaded Windows screenshot: ${outPath}`)
+        console.log(`已下载 Windows 截图：${outPath}`)
         send(res, 200, { ok: true, path: outPath })
       })
       writer.on('error', (error) => send(res, 500, { error: error.message }))
@@ -1892,13 +1910,13 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/agent/artifact-upload') {
       const filename = path.basename(url.searchParams.get('filename') || '')
-      if (!filename) return send(res, 400, { error: 'Missing filename' })
+      if (!filename) return send(res, 400, { error: '缺少文件名' })
       mkdirSync(artifactsDir, { recursive: true })
       const outPath = path.join(artifactsDir, filename)
       const writer = createWriteStream(outPath)
       req.pipe(writer)
       writer.on('finish', () => {
-        console.log(`Downloaded Windows artifact: ${outPath}`)
+        console.log(`已下载 Windows 构建产物：${outPath}`)
         send(res, 200, { ok: true, path: outPath })
       })
       writer.on('error', (error) => send(res, 500, { error: error.message }))
@@ -1926,7 +1944,7 @@ const server = createServer(async (req, res) => {
       return send(res, result.code === 0 ? 200 : 500, result)
     }
 
-    return send(res, 404, { error: 'Not found' })
+    return send(res, 404, { error: '找不到请求的资源' })
   } catch (error) {
     console.error(error)
     return send(res, 500, { error: error.message || String(error) })
@@ -1935,20 +1953,20 @@ const server = createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   mkdirSync(artifactsDir, { recursive: true })
-  console.log(`${productName} server is running.`)
-  console.log(`SSH key: ${publicKey ? keyPath : 'unavailable (ssh-keygen not installed)'}`)
-  console.log(`State: ${stateDir}`)
-  console.log(`Artifacts: ${artifactsDir}`)
-  console.log(`Auth: ${tokenAuthRequired ? 'six-digit pairing enabled' : 'disabled by explicit override'}`)
-  if (tokenAuthRequired) console.log(`Pairing code: ${pairingCode}`)
+  console.log(`${productName} 服务已启动。`)
+  console.log(`SSH 密钥：${publicKey ? keyPath : '不可用（未安装 ssh-keygen）'}`)
+  console.log(`状态目录：${stateDir}`)
+  console.log(`构建产物目录：${artifactsDir}`)
+  console.log(`认证：${tokenAuthRequired ? '已启用 6 位配对码' : '已通过显式配置关闭'}`)
+  if (tokenAuthRequired) console.log(`配对码：${pairingCode}`)
   console.log('')
-  console.log('Open the Mac control console here:')
+  console.log('在 Mac 上打开控制台：')
   console.log(`  ${publicConsoleUrl()}`)
   console.log('')
-  console.log('Open one of these pairing URLs from the Windows computer:')
+  console.log('在 Windows 电脑上打开以下任一配对地址：')
   for (const address of lanAddresses()) {
     console.log(`  ${publicPairingUrl(address)}`)
   }
   console.log('')
-  console.log('Keep this process running while controlling Windows.')
+  console.log('控制 Windows 期间请保持此进程运行。')
 })

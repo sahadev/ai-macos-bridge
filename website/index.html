@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WinBridge AI</title>
-  <meta name="description" content="Operate Windows from your Mac-side AI with a local-first bridge." />
+  <meta name="description" content="通过本地优先的桥接工具，用 Mac 侧 AI 操作 Windows。" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -14,29 +14,27 @@
       <span>WinBridge AI</span>
     </a>
     <nav>
-      <a href="#how" data-i18n="nav.how">How it works</a>
-      <a href="#start" data-i18n="nav.start">Quick start</a>
-      <a href="#security" data-i18n="nav.security">Security</a>
+      <a href="#how" data-i18n="nav.how">工作方式</a>
+      <a href="#start" data-i18n="nav.start">快速开始</a>
+      <a href="#security" data-i18n="nav.security">安全模型</a>
     </nav>
-    <div class="language-switch" role="group" aria-label="Language">
-      <button type="button" data-lang-option="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang-option="zh" aria-pressed="false">中文</button>
+    <div class="language-switch" role="group" aria-label="语言">
+      <button type="button" data-lang-option="en" aria-pressed="false">EN</button>
+      <button type="button" data-lang-option="zh" aria-pressed="true">中文</button>
     </div>
   </header>
 
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow" data-i18n="hero.eyebrow">Mac control plane. Windows operation layer.</p>
-        <h1 data-i18n="hero.title">Operate Windows from your Mac-side AI.</h1>
+        <p class="eyebrow" data-i18n="hero.eyebrow">Mac 控制面。Windows 操作层。</p>
+        <h1 data-i18n="hero.title">用 Mac 侧 AI 操作 Windows。</h1>
         <p class="lede" data-i18n="hero.lede">
-          WinBridge AI gives agents on your Mac a real execution surface on Windows:
-          commands, scripts, files, processes, screenshots, logs, installers,
-          diagnostics, and any workflow the connected Windows session can automate.
+          WinBridge AI 让 Mac 上的 Agent 获得一个真实可用的 Windows 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 Windows 会话能够自动化的任何工作流。
         </p>
         <div class="hero-actions">
           <code>npm i -g ai-windows-bridge</code>
-          <a class="button" href="https://github.com/sahadev/ai-windows-bridge/blob/main/README.md" data-doc-link data-i18n="hero.setupLink">Read setup</a>
+          <a class="button" href="https://github.com/sahadev/ai-windows-bridge/blob/main/README_CN.md" data-doc-link data-i18n="hero.setupLink">查看中文文档</a>
         </div>
       </div>
 
@@ -47,127 +45,123 @@
         </div>
         <div class="console-grid">
           <div>
-            <small data-i18n="console.agentLabel">paired agent</small>
+            <small data-i18n="console.agentLabel">已连接 Agent</small>
             <b>DESKTOP-7Q9 / operator</b>
           </div>
           <div>
-            <small data-i18n="console.lastSeenLabel">last seen</small>
-            <b data-i18n="console.lastSeenValue">2s ago</b>
+            <small data-i18n="console.lastSeenLabel">最近在线</small>
+            <b data-i18n="console.lastSeenValue">2 秒前</b>
           </div>
           <div>
-            <small data-i18n="console.jobsLabel">queued jobs</small>
+            <small data-i18n="console.jobsLabel">队列任务</small>
             <b>3</b>
           </div>
         </div>
-        <pre><span>$</span> winbridge run "Get-Process | Select -First 5"
-queued job 20260613-ops-01
+        <pre data-i18n="preview.terminal">$ winbridge run "Get-Process | Select -First 5"
+任务已加入队列 20260613-ops-01
 
-<span>$</span> winbridge screenshot
-captured winbridge-screenshot-20260613.png
+$ winbridge screenshot
+已捕获 winbridge-screenshot-20260613.png
 
-<span>$</span> winbridge run "Start-Process notepad"
-launched Windows process...</pre>
+$ winbridge run "Start-Process notepad"
+Windows 进程已启动……</pre>
       </div>
     </section>
 
     <section class="quickstart" id="start">
       <div class="section-heading">
-        <p class="eyebrow" data-i18n="quick.eyebrow">Quick start</p>
-        <h2 data-i18n="quick.title">The actual pairing flow is browser first, command second.</h2>
+        <p class="eyebrow" data-i18n="quick.eyebrow">快速开始</p>
+        <h2 data-i18n="quick.title">实际配对流程是先用浏览器打开页面，再复制命令运行 Agent。</h2>
       </div>
       <div class="quickstart-layout">
         <article class="quick-card">
           <span>01</span>
-          <h3 data-i18n="quick.step1Title">Start WinBridge AI on Mac</h3>
-          <p data-i18n="quick.step1Body">Run the local server on your Mac. The terminal prints the Mac console URL and LAN URLs that Windows can open.</p>
-          <pre>npm install -g ai-windows-bridge
+          <h3 data-i18n="quick.step1Title">在 Mac 上启动 WinBridge AI</h3>
+          <p data-i18n="quick.step1Body">在 Mac 上启动本地服务。终端会打印 Mac 控制台 URL，以及 Windows 可以打开的局域网 URL。</p>
+          <pre data-i18n="quick.step1Code">npm install -g ai-windows-bridge
 winbridge start
 
-# Mac control console:
+# Mac 控制台：
 http://127.0.0.1:47832/console?code=123456
 
-# Windows pairing URL:
+# Windows 配对地址：
 http://192.168.0.110:47832/?code=123456</pre>
         </article>
         <article class="quick-card quick-card-feature">
           <span>02</span>
-          <h3 data-i18n="quick.step2Title">Open the Mac URL on Windows</h3>
-          <p data-i18n="quick.step2Body">Use a Windows browser to open the printed URL. In LAN Agent, copy the generated command and run it in PowerShell.</p>
+          <h3 data-i18n="quick.step2Title">在 Windows 打开 Mac URL</h3>
+          <p data-i18n="quick.step2Body">用 Windows 浏览器打开终端打印的 URL；如果页面提示，输入 6 位配对码，再复制 Agent 命令到 PowerShell 运行。</p>
           <div class="agent-sample" aria-label="LAN Agent pairing preview">
             <div>
               <small>LAN Agent</small>
-              <strong data-i18n="quick.agentStatus">Ready to connect this Windows session</strong>
+              <strong data-i18n="quick.agentStatus">准备连接当前 Windows 会话</strong>
             </div>
-            <span data-i18n="quick.copyCommand">Copy Agent Command</span>
+            <span data-i18n="quick.copyCommand">复制 Agent 命令</span>
           </div>
         </article>
         <article class="quick-card">
           <span>03</span>
-          <h3 data-i18n="quick.step3Title">Operate Windows from Mac</h3>
-          <p data-i18n="quick.step3Body">Keep the Windows PowerShell agent open. Back on Mac, use /console to see agents, messages, screenshots, jobs, logs, and command output.</p>
-          <pre>winbridge status
+          <h3 data-i18n="quick.step3Title">回到 Mac 操作 Windows</h3>
+          <p data-i18n="quick.step3Body">保持 Windows PowerShell Agent 窗口打开。回到 Mac 后，用 /console 查看 Agent、消息、截图、任务、日志和命令输出。</p>
+          <pre data-i18n="quick.step3Code">winbridge status
 winbridge run "hostname; whoami"
 winbridge screenshot</pre>
         </article>
       </div>
       <p class="quick-note" data-i18n="quick.note">
-        Pair with a six-digit code. Strong credentials stay internal to the browser session, CLI, API, and Windows agent.
+        用户只输入 6 位配对码；浏览器会话、CLI、API 和 Windows Agent 仍由内部高强度凭据保护。
       </p>
     </section>
 
     <section class="band" id="how">
       <div class="section-heading">
-        <p class="eyebrow" data-i18n="how.eyebrow">How it works</p>
-        <h2 data-i18n="how.title">One bridge, two machines, a full Windows operation surface.</h2>
+        <p class="eyebrow" data-i18n="how.eyebrow">工作方式</p>
+        <h2 data-i18n="how.title">一个桥接工具，两台机器，一个完整的 Windows 操作面。</h2>
       </div>
       <div class="steps">
         <article>
           <span>01</span>
-          <h3 data-i18n="how.step1Title">Start on Mac</h3>
-          <p data-i18n="how.step1Body">Run the local server. It prints LAN pairing URLs and keeps all runtime state on your Mac.</p>
+          <h3 data-i18n="how.step1Title">在 Mac 启动</h3>
+          <p data-i18n="how.step1Body">启动本地服务。它会打印局域网配对 URL，并把所有运行状态保存在 Mac 上。</p>
         </article>
         <article>
           <span>02</span>
-          <h3 data-i18n="how.step2Title">Pair Windows</h3>
-          <p data-i18n="how.step2Body">Open the URL on Windows and run the generated PowerShell agent command. The agent polls the Mac.</p>
+          <h3 data-i18n="how.step2Title">配对 Windows</h3>
+          <p data-i18n="how.step2Body">在 Windows 浏览器打开 URL，按提示输入 6 位配对码，再复制页面生成的 PowerShell Agent 命令并运行。</p>
         </article>
         <article>
           <span>03</span>
-          <h3 data-i18n="how.step3Title">Let AI operate</h3>
-          <p data-i18n="how.step3Body">Use the web console, CLI, and future MCP tools to operate Windows through commands, files, processes, logs, screenshots, and task templates.</p>
+          <h3 data-i18n="how.step3Title">让 AI 操作</h3>
+          <p data-i18n="how.step3Body">通过 Web 控制台、CLI 和未来的 MCP 工具，用命令、文件、进程、日志、截图和任务模板来操作 Windows。</p>
         </article>
       </div>
     </section>
 
     <section class="capabilities">
       <div>
-        <h2 data-i18n="capabilities.title">Not just builds. Operate the machine.</h2>
+        <h2 data-i18n="capabilities.title">不只是构建。它是在操作整台机器。</h2>
         <p data-i18n="capabilities.body">
-          Builds and installers are just examples. The product direction is a
-          general Windows control surface for whatever the connected user
-          permissions and automation tools allow.
+          构建和安装只是示例。产品方向是通用的 Windows 控制面，能力边界取决于连接用户的权限和 Windows 上可用的自动化工具。
         </p>
       </div>
       <ul>
-        <li data-i18n="capabilities.item1">Run commands and scripts</li>
-        <li data-i18n="capabilities.item2">Inspect files, env, logs, and processes</li>
-        <li data-i18n="capabilities.item3">Capture screenshots for visual feedback</li>
-        <li data-i18n="capabilities.item4">Move files and operate artifacts</li>
-        <li data-i18n="capabilities.item5">Launch apps, installers, tests, and tools</li>
-        <li data-i18n="capabilities.item6">Expose the surface to AI agents</li>
+        <li data-i18n="capabilities.item1">执行命令和脚本</li>
+        <li data-i18n="capabilities.item2">检查文件、环境、日志和进程</li>
+        <li data-i18n="capabilities.item3">捕获截图形成视觉反馈</li>
+        <li data-i18n="capabilities.item4">移动文件并操作构建产物</li>
+        <li data-i18n="capabilities.item5">启动应用、安装器、测试和工具</li>
+        <li data-i18n="capabilities.item6">把操作面暴露给 AI Agent</li>
       </ul>
     </section>
 
     <section class="security" id="security">
       <div class="section-heading">
-        <p class="eyebrow" data-i18n="security.eyebrow">Security model</p>
-        <h2 data-i18n="security.title">Six digits for users, strong credentials underneath.</h2>
+        <p class="eyebrow" data-i18n="security.eyebrow">安全模型</p>
+        <h2 data-i18n="security.title">用户只输入 6 位码，底层仍使用高强度凭据。</h2>
       </div>
       <div class="security-layout">
         <p data-i18n="security.body">
-          WinBridge AI is designed for trusted local networks first. Users enter
-          a six-digit pairing code, while the console, API, and agent callbacks
-          remain protected by a generated strong token.
+          WinBridge AI 优先面向可信局域网。用户只输入 6 位配对码，控制台、API 和 Agent 回调仍由自动生成的高强度 token 保护。
         </p>
         <pre>WINBRIDGE_PORT=47832
 WINBRIDGE_STATE_DIR=.state
@@ -178,8 +172,8 @@ WINBRIDGE_PAIRING_CODE=123456</pre>
 
   <footer>
     <span>WinBridge AI</span>
-    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/security.md" data-i18n="footer.security">Security notes</a>
-    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/protocol.md" data-i18n="footer.protocol">Protocol</a>
+    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/security.md" data-i18n="footer.security">安全说明</a>
+    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/protocol.md" data-i18n="footer.protocol">协议</a>
   </footer>
   <script src="./site.js"></script>
 </body>
