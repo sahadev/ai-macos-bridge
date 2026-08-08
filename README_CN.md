@@ -34,11 +34,12 @@ winbridge start
 
 在源码仓库内使用时，也可以运行 `npm start`。
 
-Mac 终端会打印 Mac 控制台 URL，以及一个或多个 Windows 配对 URL，例如：
+终端会打印 6 位配对码、控制台 URL，以及一个或多个 Windows 配对 URL，例如：
 
 ```text
-http://127.0.0.1:47832/console
-http://192.168.0.110:47832/
+Pairing code: 123456
+http://127.0.0.1:47832/console?code=123456
+http://192.168.0.110:47832/?code=123456
 ```
 
 在 Mac 上打开控制台：
@@ -53,7 +54,7 @@ http://127.0.0.1:47832/console
 
 在 Windows 电脑上：
 
-1. 用 Windows 浏览器打开 Mac 终端打印出来的 URL。
+1. 用 Windows 浏览器打开终端打印的 URL；如果打开的是基础地址，输入 6 位配对码。
 2. 页面第一块就是 **Copy and run this Agent command**。
 3. 点击 **Copy Agent Command**。
 4. 把复制出来的命令粘贴到 Windows PowerShell 并运行。
@@ -109,6 +110,7 @@ winbridge install-artifact
 - `WINBRIDGE_STATE_DIR`：自定义状态目录
 - `WINBRIDGE_ARTIFACTS_DIR`：自定义 artifact 目录
 - `WINBRIDGE_SSH_KEY`：自定义 SSH 私钥路径
+- `WINBRIDGE_PAIRING_CODE`：指定固定的 6 位浏览器配对码
 - `WINBRIDGE_AUTH_REQUIRED=1`：启用 token 校验，保护 Web 控制台、API 和 Windows Agent 回调
 - `WINBRIDGE_AUTH=token`：另一种启用 token 校验的写法
 - `WINBRIDGE_PAIRING_TOKEN`：指定固定 token，并自动启用 token 校验
@@ -139,8 +141,9 @@ Windows”的具体示例。
 ## 安全模型
 
 WinBridge AI 默认绑定到 `0.0.0.0`，这样同一局域网里的 Windows 机器才能访问
-Mac 上的控制服务。token 校验默认开启。首次启动会生成本地配对 token，并将其
-写入 CLI 打印的控制台 URL、配对 URL 和 Windows 一行命令中。
+Mac 上的控制服务。认证默认开启，用户只需要输入 6 位配对码；服务端会把短码
+换成 HttpOnly 浏览器会话，CLI、API 和 Windows Agent 则继续在内部使用高强度
+token。连续输入错误配对码会触发限流。
 
 如果是在隔离且可信的网络中，确实需要关闭认证，可以这样启动：
 
@@ -148,9 +151,8 @@ Mac 上的控制服务。token 校验默认开启。首次启动会生成本地�
 winbridge start --auth none
 ```
 
-启用 token 后，Mac 终端打印出来的配对 URL 就是敏感信息，不要发到公开聊天、
-工单或日志里。无论是否启用 token，都建议只在可信网络中使用，任务结束后停止
-server。
+配对码和配对 URL 仍属于敏感信息，不要发到公开聊天、工单或日志里。无论是否
+启用认证，都建议只在可信网络中使用，任务结束后停止 server。
 
 如果要在可信局域网之外使用，请先阅读 [docs/security.md](docs/security.md)。
 

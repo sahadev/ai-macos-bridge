@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isSixDigitPairingCode, shouldRequireTokenAuth } from '../lib/auth.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -34,6 +35,7 @@ function usage() {
 
 Environment:
   WINBRIDGE_URL=http://127.0.0.1:47832
+  WINBRIDGE_PAIRING_CODE=<6 digits>
   WINBRIDGE_PAIRING_TOKEN=<token>
   WINBRIDGE_AUTH_REQUIRED=1
   WINBRIDGE_AUTH=token
@@ -45,21 +47,9 @@ Start options:
   --data-dir <path>        Runtime data root
   --state-dir <path>       State directory
   --artifacts-dir <path>   Artifact directory
+  --code <6 digits>        Set the browser pairing code
   --token <token>          Set a pairing token
   --auth <token|none>      Select authentication mode (default: token)`)
-}
-
-function normalizeEnvValue(value) {
-  return String(value || '').trim().toLowerCase()
-}
-
-function isTruthyEnv(value) {
-  return ['1', 'true', 'yes', 'on'].includes(normalizeEnvValue(value))
-}
-
-function shouldRequireTokenAuth(env) {
-  if (isTruthyEnv(env.WINBRIDGE_AUTH_DISABLED)) return false
-  return true
 }
 
 function readToken() {
@@ -116,7 +106,7 @@ function parseStartOptions(args) {
   for (let index = 0; index < args.length; index += 1) {
     const option = args[index]
     const value = args[index + 1]
-    if (['--port', '--host', '--data-dir', '--state-dir', '--artifacts-dir', '--token'].includes(option)) {
+    if (['--port', '--host', '--data-dir', '--state-dir', '--artifacts-dir', '--code', '--token'].includes(option)) {
       if (!value || value.startsWith('--')) throw new Error(`Missing value for ${option}`)
       if (option === '--port') {
         const parsed = Number(value)
@@ -129,6 +119,11 @@ function parseStartOptions(args) {
       if (option === '--data-dir') env.WINBRIDGE_DATA_DIR = value
       if (option === '--state-dir') env.WINBRIDGE_STATE_DIR = value
       if (option === '--artifacts-dir') env.WINBRIDGE_ARTIFACTS_DIR = value
+      if (option === '--code') {
+        if (!isSixDigitPairingCode(value)) throw new Error('Pairing code must contain exactly 6 digits')
+        env.WINBRIDGE_PAIRING_CODE = value
+        delete env.WINBRIDGE_AUTH_DISABLED
+      }
       if (option === '--token') {
         env.WINBRIDGE_PAIRING_TOKEN = value
         delete env.WINBRIDGE_AUTH_DISABLED

@@ -35,12 +35,13 @@ winbridge start
 
 The same command works from a checkout with `npm start`.
 
-The Mac terminal prints the Mac control console URL and one or more Windows
-pairing URLs, for example:
+The terminal prints a six-digit pairing code, the control console URL, and one
+or more Windows pairing URLs, for example:
 
 ```text
-http://127.0.0.1:47832/console
-http://192.168.0.110:47832/
+Pairing code: 123456
+http://127.0.0.1:47832/console?code=123456
+http://192.168.0.110:47832/?code=123456
 ```
 
 On the Mac, open the control console:
@@ -55,7 +56,8 @@ Windows page, run PowerShell, request screenshots, and launch task templates.
 
 On the Windows computer:
 
-1. Open that printed URL in a Windows browser.
+1. Open the printed URL in a Windows browser. If you opened the base address,
+   enter the six-digit pairing code.
 2. The first visible task is **Copy and run this Agent command**.
 3. Click **Copy Agent Command**.
 4. Paste it into Windows PowerShell and run it.
@@ -114,6 +116,7 @@ winbridge install-artifact
 - `WINBRIDGE_STATE_DIR`: custom state directory
 - `WINBRIDGE_ARTIFACTS_DIR`: custom artifact directory
 - `WINBRIDGE_SSH_KEY`: custom SSH private key path
+- `WINBRIDGE_PAIRING_CODE`: fixed six-digit browser pairing code
 - `WINBRIDGE_AUTH_REQUIRED=1`: require token checks for the web console, API, and Windows agent callbacks
 - `WINBRIDGE_AUTH=token`: alternative way to require token checks
 - `WINBRIDGE_PAIRING_TOKEN`: provide a fixed token and enable token checks
@@ -145,16 +148,18 @@ Windows from the Mac.
 ## Security Model
 
 WinBridge AI binds to `0.0.0.0` so Windows machines on the LAN can reach it.
-Token checks are enabled by default. The first start generates a local pairing
-token and embeds it in the URLs and one-line Windows commands printed by the
-CLI. To explicitly disable authentication on an isolated trusted network:
+Authentication is enabled by default. Users pair with a six-digit code; the
+server exchanges it for an HttpOnly browser session while CLI, API, and Windows
+agent requests continue to use a generated strong token internally. Incorrect
+pairing attempts are rate-limited. To explicitly disable authentication on an
+isolated trusted network:
 
 ```bash
 winbridge start --auth none
 ```
 
-When token checks are enabled, the printed pairing URL becomes sensitive. Run
-WinBridge AI only on trusted networks and stop the server when work is finished.
+Treat the pairing code and pairing URL as sensitive. Run WinBridge AI only on
+trusted networks and stop the server when work is finished.
 
 Read [docs/security.md](docs/security.md) before exposing this beyond a trusted
 LAN.

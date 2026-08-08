@@ -35,7 +35,7 @@
           diagnostics, and any workflow the connected Windows session can automate.
         </p>
         <div class="hero-actions">
-          <code>npm start</code>
+          <code>npm i -g ai-windows-bridge</code>
           <a class="button" href="https://github.com/sahadev/ai-windows-bridge/blob/main/README.md" data-doc-link data-i18n="hero.setupLink">Read setup</a>
         </div>
       </div>
@@ -80,13 +80,14 @@ launched Windows process...</pre>
           <span>01</span>
           <h3 data-i18n="quick.step1Title">Start WinBridge AI on Mac</h3>
           <p data-i18n="quick.step1Body">Run the local server on your Mac. The terminal prints the Mac console URL and LAN URLs that Windows can open.</p>
-          <pre>npm start
+          <pre>npm install -g ai-windows-bridge
+winbridge start
 
 # Mac control console:
-http://127.0.0.1:47832/console
+http://127.0.0.1:47832/console?code=123456
 
 # Windows pairing URL:
-http://192.168.0.110:47832/</pre>
+http://192.168.0.110:47832/?code=123456</pre>
         </article>
         <article class="quick-card quick-card-feature">
           <span>02</span>
@@ -104,13 +105,13 @@ http://192.168.0.110:47832/</pre>
           <span>03</span>
           <h3 data-i18n="quick.step3Title">Operate Windows from Mac</h3>
           <p data-i18n="quick.step3Body">Keep the Windows PowerShell agent open. Back on Mac, use /console to see agents, messages, screenshots, jobs, logs, and command output.</p>
-          <pre>npm run status
-npm run run -- "hostname; whoami"
-npm run screenshot</pre>
+          <pre>winbridge status
+winbridge run "hostname; whoami"
+winbridge screenshot</pre>
         </article>
       </div>
       <p class="quick-note" data-i18n="quick.note">
-        Token entry is intentionally off by default for trusted LAN pairing. Enable token mode only when you need a stricter local session.
+        Pair with a six-digit code. Strong credentials stay internal to the browser session, CLI, API, and Windows agent.
       </p>
     </section>
 
@@ -160,18 +161,17 @@ npm run screenshot</pre>
     <section class="security" id="security">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="security.eyebrow">Security model</p>
-        <h2 data-i18n="security.title">Local-first by default, token mode when you need it.</h2>
+        <h2 data-i18n="security.title">Six digits for users, strong credentials underneath.</h2>
       </div>
       <div class="security-layout">
         <p data-i18n="security.body">
-          WinBridge AI is designed for trusted local networks first. The default
-          pairing flow avoids manual token entry on Windows, while optional token
-          mode can protect the console, API, and agent callbacks when you need a
-          stricter LAN session.
+          WinBridge AI is designed for trusted local networks first. Users enter
+          a six-digit pairing code, while the console, API, and agent callbacks
+          remain protected by a generated strong token.
         </p>
         <pre>WINBRIDGE_PORT=47832
 WINBRIDGE_STATE_DIR=.state
-WINBRIDGE_AUTH_REQUIRED=1</pre>
+WINBRIDGE_PAIRING_CODE=123456</pre>
       </div>
     </section>
   </main>

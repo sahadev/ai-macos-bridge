@@ -8,7 +8,10 @@ PowerShell scripts, so access to the pairing URL must be treated as sensitive.
 
 - The server listens on `0.0.0.0` so Windows machines on the same LAN can reach
   it.
-- Token checks are enabled by default.
+- Authentication is enabled by default.
+- Users enter a six-digit pairing code; successful browser pairing creates an
+  HttpOnly, SameSite session cookie backed by the strong internal token.
+- Failed pairing attempts are limited to five per remote address per minute.
 - A local pairing token is generated at `<data-dir>/state/pairing-token`.
 - Web console, API routes, file routes, and Windows agent callbacks require the token.
 - The token is embedded into the generated Windows commands.
@@ -19,7 +22,7 @@ PowerShell scripts, so access to the pairing URL must be treated as sensitive.
 ## Operator Rules
 
 - Use WinBridge AI only on networks you trust.
-- If token checks are enabled, do not paste the pairing URL into chats, tickets,
+- Do not paste the pairing code or pairing URL into chats, tickets,
   logs, or public documents.
 - Stop the server when the Windows session is complete.
 - Delete `<data-dir>/state/pairing-token` to rotate the local token.
@@ -28,23 +31,23 @@ PowerShell scripts, so access to the pairing URL must be treated as sensitive.
 
 ## Explicit Token Configuration
 
-The default is already token-authenticated. You can provide a stable token when
-automating startup:
+The default generates both a strong internal token and a six-digit browser code.
+You can provide a stable browser code when automating startup:
 
 ```bash
-WINBRIDGE_AUTH_REQUIRED=1 npm start
+winbridge start --code 123456
+```
+
+You can also provide a stable internal token:
+
+```bash
+WINBRIDGE_PAIRING_TOKEN="choose-a-long-random-token" winbridge start
 ```
 
 Equivalent CLI form:
 
 ```bash
 winbridge start --token "choose-a-long-random-token"
-```
-
-Providing a fixed token also enables token checks:
-
-```bash
-WINBRIDGE_PAIRING_TOKEN="choose-a-long-random-token" npm start
 ```
 
 ## Explicit Bypass

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import {
   createReadStream,
   createWriteStream,
@@ -15,6 +15,15 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  formatPairingCode,
+  isSixDigitPairingCode,
+  pairingCodeDecisions,
+  resolveCredentialAuthorization,
+  resolvePairingCodeDecision,
+  secureMatches,
+  shouldRequireTokenAuth,
+} from './lib/auth.mjs'
 
 const productName = 'WinBridge AI'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)))
@@ -38,6 +47,10 @@ const host = String(process.env.WINBRIDGE_HOST || '0.0.0.0').trim() || '0.0.0.0'
 const keyPath = process.env.WINBRIDGE_SSH_KEY || path.join(stateDir, 'ssh', 'winbridge_windows_ed25519')
 const publicKeyPath = `${keyPath}.pub`
 const tokenAuthRequired = shouldRequireTokenAuth(process.env)
+const sessionCookieName = 'winbridge_session'
+const pairingAttemptLimit = 5
+const pairingAttemptWindowMs = 60 * 1000
+const failedPairingAttempts = new Map()
 
 const state = loadState()
 for (const key of ['devices', 'jobs', 'logs', 'agents', 'messages']) {
@@ -83,19 +96,7 @@ function ensureKey() {
 
 const publicKey = ensureKey()
 const pairingToken = tokenAuthRequired ? resolvePairingToken() : ''
-
-function normalizeEnvValue(value) {
-  return String(value || '').trim().toLowerCase()
-}
-
-function isTruthyEnv(value) {
-  return ['1', 'true', 'yes', 'on'].includes(normalizeEnvValue(value))
-}
-
-function shouldRequireTokenAuth(env) {
-  if (isTruthyEnv(env.WINBRIDGE_AUTH_DISABLED)) return false
-  return true
-}
+const pairingCode = tokenAuthRequired ? resolvePairingCode() : ''
 
 function ensurePairingToken() {
   try {
@@ -116,6 +117,15 @@ function resolvePairingToken() {
   mkdirSync(stateDir, { recursive: true })
   writeFileSync(tokenPath, `${explicit}\n`, { mode: 0o600 })
   return explicit
+}
+
+function resolvePairingCode() {
+  const explicit = String(process.env.WINBRIDGE_PAIRING_CODE || '').trim()
+  if (explicit) {
+    if (!isSixDigitPairingCode(explicit)) throw new Error('WINBRIDGE_PAIRING_CODE must contain exactly 6 digits')
+    return explicit
+  }
+  return formatPairingCode(randomInt(0, 1000000))
 }
 
 function lanAddresses() {
@@ -149,8 +159,18 @@ function addTokenToUrl(url) {
   return `${url}${separator}token=${encodeURIComponent(pairingToken)}`
 }
 
+function addPairingCodeToUrl(url) {
+  if (!tokenAuthRequired) return url
+  const separator = url.includes('?') ? '&' : '?'
+  return `${url}${separator}code=${encodeURIComponent(pairingCode)}`
+}
+
 function publicPairingUrl(address = 'HOST_IP') {
-  return addTokenToUrl(`${publicUrl(address)}/`)
+  return addPairingCodeToUrl(`${publicUrl(address)}/`)
+}
+
+function publicConsoleUrl(address = '127.0.0.1') {
+  return addPairingCodeToUrl(`${publicUrl(address)}/console`)
 }
 
 function authenticatedPath(pathname) {
@@ -173,20 +193,111 @@ function psSingleQuote(value) {
   return String(value).replaceAll("'", "''")
 }
 
-function isAuthorizedRequest(req, url) {
-  if (!tokenAuthRequired) return true
-  const authHeader = String(req.headers.authorization || '')
-  const bearer = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]
-  const provided = String(req.headers['x-winbridge-token'] || bearer || url.searchParams.get('token') || '')
-  if (!provided) return false
-  const expected = Buffer.from(pairingToken)
-  const candidate = Buffer.from(provided)
-  return expected.length === candidate.length && timingSafeEqual(expected, candidate)
+function readCookie(req, name) {
+  const cookies = String(req.headers.cookie || '').split(';')
+  for (const cookie of cookies) {
+    const separator = cookie.indexOf('=')
+    if (separator < 0) continue
+    const key = cookie.slice(0, separator).trim()
+    if (key !== name) continue
+    try {
+      return decodeURIComponent(cookie.slice(separator + 1).trim())
+    } catch {
+      return ''
+    }
+  }
+  return ''
 }
 
-function renderLockedPage(req) {
+function requestBearerToken(req) {
+  const authHeader = String(req.headers.authorization || '')
+  return authHeader.match(/^Bearer\s+(.+)$/i)?.[1] || ''
+}
+
+function isAuthorizedRequest(req, url) {
+  return resolveCredentialAuthorization({
+    authRequired: tokenAuthRequired,
+    expectedToken: pairingToken,
+    headerToken: String(req.headers['x-winbridge-token'] || ''),
+    bearerToken: requestBearerToken(req),
+    queryToken: String(url.searchParams.get('token') || ''),
+    cookieToken: readCookie(req, sessionCookieName),
+  })
+}
+
+function recentFailedPairingAttempts(address, now = Date.now()) {
+  const attempts = (failedPairingAttempts.get(address) || []).filter(
+    (attemptedAt) => now - attemptedAt < pairingAttemptWindowMs,
+  )
+  if (attempts.length > 0) failedPairingAttempts.set(address, attempts)
+  else failedPairingAttempts.delete(address)
+  return attempts
+}
+
+function isPairingRateLimited(address) {
+  return recentFailedPairingAttempts(address).length >= pairingAttemptLimit
+}
+
+function recordFailedPairingAttempt(address) {
+  const attempts = recentFailedPairingAttempts(address)
+  attempts.push(Date.now())
+  failedPairingAttempts.set(address, attempts)
+}
+
+function clearFailedPairingAttempts(address) {
+  failedPairingAttempts.delete(address)
+}
+
+function pairingCodeRequest(req, url) {
+  const address = normalizeRemoteAddress(req.socket.remoteAddress) || 'unknown'
+  const providedCode = String(url.searchParams.get('code') || '').trim()
+  return {
+    address,
+    decision: resolvePairingCodeDecision({
+      authRequired: tokenAuthRequired,
+      hasCode: url.searchParams.has('code'),
+      codeMatches: secureMatches(pairingCode, providedCode),
+      rateLimited: isPairingRateLimited(address),
+    }),
+  }
+}
+
+function sessionCookie() {
+  return `${sessionCookieName}=${encodeURIComponent(pairingToken)}; Path=/; HttpOnly; SameSite=Strict`
+}
+
+function establishBrowserSession(res, pathname) {
+  return redirect(res, pathname, { 'Set-Cookie': sessionCookie() })
+}
+
+function handleBrowserPage(req, res, url, render) {
+  if (isAuthorizedRequest(req, url)) {
+    if (url.searchParams.has('token') || url.searchParams.has('code')) {
+      return establishBrowserSession(res, url.pathname)
+    }
+    return send(res, 200, render())
+  }
+
+  const pairingRequest = pairingCodeRequest(req, url)
+  if (pairingRequest.decision === pairingCodeDecisions.accepted) {
+    clearFailedPairingAttempts(pairingRequest.address)
+    return establishBrowserSession(res, url.pathname)
+  }
+  if (pairingRequest.decision === pairingCodeDecisions.rateLimited) {
+    return send(res, 429, renderPairingCodePage(req, 'Too many incorrect attempts. Try again in one minute.'), {
+      'Retry-After': '60',
+    })
+  }
+  if (pairingRequest.decision === pairingCodeDecisions.rejected) {
+    recordFailedPairingAttempt(pairingRequest.address)
+    return send(res, 401, renderPairingCodePage(req, 'That pairing code is not correct.'))
+  }
+  return send(res, 200, renderPairingCodePage(req))
+}
+
+function renderPairingCodePage(req, errorMessage = '') {
   const urls = lanAddresses().map((address) => publicUrl(address))
-  const hostAddress = defaultHostAddress(req)
+  const action = new URL(req.url || '/', `http://${req.headers.host || `localhost:${port}`}`).pathname
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -196,19 +307,27 @@ function renderLockedPage(req) {
   <style>
     :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #10141c; color: #edf3ff; }
-    main { width: min(720px, calc(100vw - 40px)); border: 1px solid #344154; border-radius: 8px; padding: 28px; background: #171d27; }
+    main { width: min(520px, calc(100vw - 40px)); border: 1px solid #344154; border-radius: 8px; padding: 28px; background: #171d27; }
     h1 { margin: 0 0 10px; font-size: 28px; }
     p { color: #aeb9c9; line-height: 1.55; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0b0f16; border-radius: 8px; padding: 14px; color: #d9e7ff; }
+    label { display: block; margin: 22px 0 8px; color: #dce7f8; font-weight: 700; }
+    input { width: 100%; min-height: 58px; border: 1px solid #52637a; border-radius: 6px; padding: 10px 14px; background: #0b0f16; color: #edf3ff; font: 32px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    button { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 6px; background: #8ee6c8; color: #07110e; font: 700 16px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
+    .error { color: #ffb6ae; }
+    .addresses { margin-top: 22px; font-size: 13px; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
   <main>
     <h1>${productName}</h1>
-    <p>This bridge is protected by a local pairing token. Use the pairing URL printed in the Mac terminal.</p>
-    <pre>${htmlEscape(publicPairingUrl(hostAddress))}</pre>
-    <p>Visible LAN addresses: ${htmlEscape(urls.join(', ') || 'none')}</p>
+    <p>Enter the six-digit code shown on the control computer.</p>
+    ${errorMessage ? `<p class="error" role="alert">${htmlEscape(errorMessage)}</p>` : ''}
+    <form method="get" action="${htmlEscape(action)}">
+      <label for="code">Pairing code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required />
+      <button type="submit">Connect</button>
+    </form>
+    <p class="addresses">Visible LAN addresses: ${htmlEscape(urls.join(', ') || 'none')}</p>
   </main>
 </body>
 </html>`
@@ -450,6 +569,15 @@ function send(res, status, body, headers = {}) {
     ...headers,
   })
   res.end(payload)
+}
+
+function redirect(res, location, headers = {}) {
+  res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-store',
+    ...headers,
+  })
+  res.end()
 }
 
 function sendText(res, status, body, contentType = 'text/plain; charset=utf-8') {
@@ -810,7 +938,6 @@ function renderPage(req) {
   const bootstrap = bootstrapCommand(hostAddress)
   const install = installEnvCommand(hostAddress)
   const agent = agentCommand(hostAddress)
-  const browserToken = tokenAuthRequired ? pairingToken : ''
 
   return `<!doctype html>
 <html lang="en">
@@ -1005,7 +1132,6 @@ function renderPage(req) {
     </section>
   </main>
   <script>
-    const winbridgeToken = ${JSON.stringify(browserToken)};
     function showCopyStatus(id, message) {
       const status = document.getElementById(id + '-copy-status');
       if (!status) return;
@@ -1073,7 +1199,6 @@ function renderPage(req) {
     }
     async function api(path, options = {}) {
       const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-      if (winbridgeToken) headers['X-WinBridge-Token'] = winbridgeToken;
       const response = await fetch(path, {
         ...options,
         headers,
@@ -1265,7 +1390,6 @@ function renderPage(req) {
 }
 
 function renderConsolePage() {
-  const browserToken = tokenAuthRequired ? pairingToken : ''
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1306,6 +1430,8 @@ function renderConsolePage() {
     .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
     .metric { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
     .metric strong { display: block; font-size: 26px; }
+    .pairing-code { text-align: right; }
+    .pairing-code strong { display: block; margin: 3px 0 5px; font: 700 28px ui-monospace, SFMono-Regular, Consolas, monospace; }
     .item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-top: 10px; background: rgba(255, 255, 255, 0.02); }
     .item p { margin-bottom: 0; }
     .log { max-height: 340px; overflow: auto; }
@@ -1313,6 +1439,7 @@ function renderConsolePage() {
     img.shot { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
     @media (max-width: 920px) {
       header, .console-grid, .metrics { grid-template-columns: 1fr; display: grid; }
+      .pairing-code { text-align: left; }
     }
   </style>
 </head>
@@ -1323,8 +1450,10 @@ function renderConsolePage() {
         <p class="muted">Mac control console</p>
         <h1>Operate connected Windows.</h1>
       </div>
-      <div>
-        <a href="/">Windows pairing page</a>
+      <div class="pairing-code">
+        <span class="muted">Windows pairing code</span>
+        <strong>${htmlEscape(pairingCode || 'Not required')}</strong>
+        <a href="/">Open pairing page</a>
       </div>
     </header>
 
@@ -1389,10 +1518,8 @@ function renderConsolePage() {
     </div>
   </main>
   <script>
-    const winbridgeToken = ${JSON.stringify(browserToken)};
     async function api(path, options = {}) {
       const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-      if (winbridgeToken) headers['X-WinBridge-Token'] = winbridgeToken;
       const response = await fetch(path, { ...options, headers });
       const text = await response.text();
       let payload;
@@ -1546,17 +1673,15 @@ const server = createServer(async (req, res) => {
     const localAddress = defaultHostAddress(req)
 
     if (req.method === 'GET' && url.pathname === '/') {
-      if (!isAuthorizedRequest(req, url)) return send(res, 401, renderLockedPage(req))
-      return send(res, 200, renderPage(req))
+      return handleBrowserPage(req, res, url, () => renderPage(req))
     }
 
     if (req.method === 'GET' && url.pathname === '/console') {
-      if (!isAuthorizedRequest(req, url)) return send(res, 401, renderLockedPage(req))
-      return send(res, 200, renderConsolePage())
+      return handleBrowserPage(req, res, url, renderConsolePage)
     }
 
     if (!isAuthorizedRequest(req, url)) {
-      return send(res, 401, { error: 'Unauthorized. Use the pairing URL printed by WinBridge AI.' })
+      return send(res, 401, { error: 'Unauthorized. Pair in a browser or provide the internal WinBridge token.' })
     }
 
     if (req.method === 'GET' && url.pathname === '/scripts/bootstrap_windows_ssh.ps1') {
@@ -1814,10 +1939,11 @@ server.listen(port, host, () => {
   console.log(`SSH key: ${publicKey ? keyPath : 'unavailable (ssh-keygen not installed)'}`)
   console.log(`State: ${stateDir}`)
   console.log(`Artifacts: ${artifactsDir}`)
-  console.log(`Auth: ${tokenAuthRequired ? 'pairing token enabled' : 'disabled by explicit override'}`)
+  console.log(`Auth: ${tokenAuthRequired ? 'six-digit pairing enabled' : 'disabled by explicit override'}`)
+  if (tokenAuthRequired) console.log(`Pairing code: ${pairingCode}`)
   console.log('')
   console.log('Open the Mac control console here:')
-  console.log(`  ${addTokenToUrl(`http://127.0.0.1:${port}/console`)}`)
+  console.log(`  ${publicConsoleUrl()}`)
   console.log('')
   console.log('Open one of these pairing URLs from the Windows computer:')
   for (const address of lanAddresses()) {

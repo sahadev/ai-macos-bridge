@@ -1,6 +1,6 @@
 {
   "name": "ai-windows-bridge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "A local-first bridge for operating Windows machines from Mac-side AI tools.",
   "bin": {
@@ -8,6 +8,7 @@
   },
   "files": [
     "bin",
+    "lib",
     "server.mjs",
     "scripts",
     "docs",
@@ -23,8 +24,9 @@
     "run": "node bin/winbridge.mjs run",
     "screenshot": "node bin/winbridge.mjs screenshot",
     "install-artifact": "node bin/winbridge.mjs install-artifact",
-    "check": "node --check server.mjs && node --check bin/winbridge.mjs",
-    "prepublishOnly": "npm run check"
+    "check": "node --check server.mjs && node --check bin/winbridge.mjs && node --check lib/auth.mjs",
+    "test": "node --test",
+    "prepublishOnly": "npm test && npm run check"
   },
   "engines": {
     "node": ">=18"

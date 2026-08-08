@@ -5,15 +5,17 @@ WinBridge AI uses a simple Mac-hosted HTTP polling protocol.
 ## Pairing
 
 1. The control computer starts `winbridge start` (or `server.mjs` in a checkout).
-2. WinBridge prints a LAN pairing URL. The URL includes the token query
-   parameter by default.
+2. WinBridge prints a six-digit pairing code and LAN pairing URL.
 3. Windows opens the URL and copies the generated agent command.
 4. Windows agent posts registration data to `/api/agent/register`.
 5. WinBridge stores the agent in `<data-dir>/state/state.json`.
 
 ## Authentication
 
-Token checks are enabled by default for LAN use.
+Authentication is enabled by default for LAN use. The browser-facing pairing
+flow accepts a six-digit code, rate-limits failures, then exchanges a valid code
+for an HttpOnly session cookie containing the strong internal token.
+The six-digit code alone never authorizes API, file, or agent callback routes.
 
 When token mode is enabled, requests are authorized when one of these values
 matches the pairing token:
@@ -22,9 +24,10 @@ matches the pairing token:
 - `Authorization: Bearer <token>`
 - `?token=<token>`
 
-The query token exists so one-line Windows commands can download scripts without
-manual header setup. `WINBRIDGE_AUTH_REQUIRED=1`, `WINBRIDGE_AUTH=token`, and
-`WINBRIDGE_PAIRING_TOKEN` remain supported for explicit configuration. Use
+The internal token remains available to the generated one-line Windows commands
+so scripts can be downloaded without manual credential input.
+`WINBRIDGE_PAIRING_CODE`, `WINBRIDGE_AUTH_REQUIRED=1`, `WINBRIDGE_AUTH=token`,
+and `WINBRIDGE_PAIRING_TOKEN` remain supported for explicit configuration. Use
 `WINBRIDGE_AUTH_DISABLED=1` or `winbridge start --auth none` only on an isolated,
 trusted network.
 
