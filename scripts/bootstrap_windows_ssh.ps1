@@ -18,7 +18,7 @@ function Assert-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw "Run this script from an elevated PowerShell window."
+        throw "请在以管理员身份运行的 PowerShell 窗口中执行此脚本。"
     }
 }
 
@@ -62,7 +62,7 @@ function Get-SshdService {
 function Register-OpenSshServerIfPossible {
     $installScript = Join-Path $env:WINDIR "System32\OpenSSH\install-sshd.ps1"
     if (Test-Path $installScript) {
-        Write-Host "Registering OpenSSH Server service with install-sshd.ps1..."
+        Write-Host "正在通过 install-sshd.ps1 注册 OpenSSH Server 服务……"
         & powershell -NoProfile -ExecutionPolicy Bypass -File $installScript | Out-Host
     }
 
@@ -72,7 +72,7 @@ function Register-OpenSshServerIfPossible {
 
     $sshdExe = Join-Path $env:WINDIR "System32\OpenSSH\sshd.exe"
     if (Test-Path $sshdExe) {
-        Write-Host "Registering OpenSSH Server service with sshd.exe -install..."
+        Write-Host "正在通过 sshd.exe -install 注册 OpenSSH Server 服务……"
         & $sshdExe -install | Out-Host
     }
 }
@@ -82,13 +82,13 @@ function Ensure-OpenSshServer {
         return
     }
 
-    Write-Host "Installing OpenSSH Server optional capability..."
+    Write-Host "正在安装 OpenSSH Server 可选功能……"
     $capability = Get-WindowsCapability -Online |
         Where-Object { $_.Name -like "OpenSSH.Server*" } |
         Select-Object -First 1
 
     if (-not $capability) {
-        throw "OpenSSH Server optional capability was not found on this Windows installation."
+        throw "此 Windows 安装中未找到 OpenSSH Server 可选功能。"
     }
 
     if ($capability.State -ne "Installed") {
@@ -100,7 +100,7 @@ function Ensure-OpenSshServer {
 
     if (-not (Get-SshdService)) {
         Write-Host ""
-        Write-Host "OpenSSH diagnostics:"
+        Write-Host "OpenSSH 诊断信息："
         $openSshCapabilities = Get-WindowsCapability -Online |
             Where-Object { $_.Name -like "OpenSSH.*" } |
             Select-Object Name, State
@@ -112,10 +112,10 @@ function Ensure-OpenSshServer {
             Where-Object { $_.Name -like "OpenSSH.Server*" } |
             Select-Object -First 1
         if ($serverCapability -and $serverCapability.State -eq "InstallPending") {
-            throw "OpenSSH Server is InstallPending. Restart Windows, reopen this LAN page, then run Bootstrap SSH again."
+            throw "OpenSSH Server 当前处于 InstallPending 状态。请重启 Windows，重新打开此局域网页面，然后再次运行 SSH 初始化。"
         }
 
-        throw "OpenSSH Server was installed or present, but the sshd service was not registered. Install OpenSSH Server from Windows Optional Features, then rerun this script."
+        throw "OpenSSH Server 已安装或存在，但尚未注册 sshd 服务。请从 Windows 可选功能中安装 OpenSSH Server，然后重新运行此脚本。"
     }
 }
 
@@ -123,7 +123,7 @@ Assert-Administrator
 
 $key = $PublicKey.Trim()
 if (-not ($key -match "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) ")) {
-    throw "PublicKey does not look like an OpenSSH public key."
+    throw "PublicKey 不是有效的 OpenSSH 公钥格式。"
 }
 
 Ensure-OpenSshServer
@@ -169,15 +169,15 @@ $addresses = Get-NetIPAddress -AddressFamily IPv4 |
     Select-Object -ExpandProperty IPAddress
 
 Write-Host ""
-Write-Host "Windows SSH bootstrap complete."
-Write-Host "User:       $env:USERNAME"
-Write-Host "Host name:  $env:COMPUTERNAME"
-Write-Host "Port:       $Port"
-Write-Host "Firewall:   $remoteAddress"
-Write-Host "IPv4:"
+Write-Host "Windows SSH 初始化完成。"
+Write-Host "用户：      $env:USERNAME"
+Write-Host "计算机名：  $env:COMPUTERNAME"
+Write-Host "端口：      $Port"
+Write-Host "防火墙范围：$remoteAddress"
+Write-Host "IPv4 地址："
 $addresses | ForEach-Object { Write-Host "  $_" }
 Write-Host ""
-Write-Host "From this Mac, test with:"
+Write-Host "在此 Mac 上使用以下命令测试："
 $addresses | ForEach-Object {
     Write-Host "  ssh -i $MacPrivateKeyPath -p $Port $env:USERNAME@$_ `"hostname`""
 }
@@ -200,9 +200,9 @@ if ($PairingServerUrl) {
             -Body $payload | Out-Null
 
         Write-Host ""
-        Write-Host "Paired with WinBridge AI."
+        Write-Host "已与 WinBridge AI 配对。"
     } catch {
         Write-Host ""
-        Write-Warning "SSH was configured, but pairing callback failed: $($_.Exception.Message)"
+        Write-Warning "SSH 已配置，但配对回调失败：$($_.Exception.Message)"
     }
 }

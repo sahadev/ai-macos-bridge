@@ -369,7 +369,8 @@ function windowsAgentScript(address = 'HOST_IP') {
     "    $outPath=\"$prefix.out.log\"",
     "    $errPath=\"$prefix.err.log\"",
     "    Remove-Item $scriptPath,$outPath,$errPath -ErrorAction SilentlyContinue",
-    "    Set-Content -Path $scriptPath -Value ([string]$command.script) -Encoding UTF8",
+    "    $utf8Header = '$OutputEncoding = New-Object System.Text.UTF8Encoding($false)' + [Environment]::NewLine + '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)' + [Environment]::NewLine",
+    "    Set-Content -Path $scriptPath -Value ($utf8Header + [string]$command.script) -Encoding UTF8",
     "    $timeoutMs=600000",
     "    if($command.PSObject.Properties.Name -contains 'timeoutMs'){ $timeoutMs=[int]$command.timeoutMs }",
     "    if($timeoutMs -lt 1000){ $timeoutMs=600000 }",
@@ -435,7 +436,7 @@ function windowsAgentScript(address = 'HOST_IP') {
     "  try {",
     "    $next=Invoke-RestMethod -Method Get -Uri \"$u/api/agent/next?agentId=$agentId\" -Headers $headers",
     "    if($next -and $next.id){",
-    "      Write-Host \"Running LAN command: $($next.title)\" -ForegroundColor Cyan",
+    "      Write-Host \"正在运行局域网任务：$($next.title)\" -ForegroundColor Cyan",
     "      Invoke-AgentCommand $next",
     "    }",
     "  } catch {",
@@ -586,6 +587,11 @@ function sendText(res, status, body, contentType = 'text/plain; charset=utf-8') 
     'Cache-Control': 'no-store',
   })
   res.end(body)
+}
+
+function powershellScriptBody(value) {
+  const text = Buffer.isBuffer(value) ? value.toString('utf8') : String(value)
+  return `\uFEFF${text.replace(/^\uFEFF/, '')}`
 }
 
 function listFiles(dir, hrefPrefix) {
@@ -908,7 +914,7 @@ function agentCaptureScreenshotScript(commandId, baseUrl) {
     "} | ForEach-Object {",
     "  try { if([WinBridgeCaptureWin32]::ShowWindowAsync($_.MainWindowHandle, 6)){ $script:hidden++ } } catch { }",
     "}",
-    "if($hidden -gt 0){ Write-Host \"Minimized $hidden terminal window(s) before screenshot.\"; Start-Sleep -Milliseconds 600 }",
+    "if($hidden -gt 0){ Write-Host \"截图前已最小化 $hidden 个终端窗口。\"; Start-Sleep -Milliseconds 600 }",
     "$bounds=[System.Windows.Forms.SystemInformation]::VirtualScreen",
     "$bitmap=New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height",
     "$graphics=[System.Drawing.Graphics]::FromImage($bitmap)",
@@ -1703,18 +1709,18 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/scripts/bootstrap_windows_ssh.ps1') {
-      return sendText(res, 200, readFileSync(path.join(scriptsDir, 'bootstrap_windows_ssh.ps1')), 'text/plain; charset=utf-8')
+      return sendText(res, 200, powershellScriptBody(readFileSync(path.join(scriptsDir, 'bootstrap_windows_ssh.ps1'))), 'text/plain; charset=utf-8')
     }
 
     if (req.method === 'GET' && url.pathname === '/scripts/install_windows_build_env.ps1') {
-      return sendText(res, 200, readFileSync(path.join(scriptsDir, 'install_windows_build_env.ps1')), 'text/plain; charset=utf-8')
+      return sendText(res, 200, powershellScriptBody(readFileSync(path.join(scriptsDir, 'install_windows_build_env.ps1'))), 'text/plain; charset=utf-8')
     }
 
     if (req.method === 'GET' && url.pathname === '/run_bootstrap.ps1') {
       return sendText(
         res,
         200,
-        windowsLogRunnerScript(
+        powershellScriptBody(windowsLogRunnerScript(
           {
             source: 'bootstrap',
             scriptName: 'bootstrap_windows_ssh.ps1',
@@ -1728,7 +1734,7 @@ const server = createServer(async (req, res) => {
             ],
           },
           localAddress,
-        ),
+        )),
         'text/plain; charset=utf-8',
       )
     }
@@ -1737,14 +1743,14 @@ const server = createServer(async (req, res) => {
       return sendText(
         res,
         200,
-        windowsLogRunnerScript({ source: 'install-env', scriptName: 'install_windows_build_env.ps1' }, localAddress),
+        powershellScriptBody(windowsLogRunnerScript({ source: 'install-env', scriptName: 'install_windows_build_env.ps1' }, localAddress)),
         'text/plain; charset=utf-8',
       )
     }
 
     if (req.method === 'GET' && url.pathname === '/run_agent.ps1') {
       console.log(`正在向 ${normalizeRemoteAddress(req.socket.remoteAddress)} 提供局域网 Agent 脚本`)
-      return sendText(res, 200, windowsAgentScript(localAddress), 'text/plain; charset=utf-8')
+      return sendText(res, 200, powershellScriptBody(windowsAgentScript(localAddress)), 'text/plain; charset=utf-8')
     }
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
