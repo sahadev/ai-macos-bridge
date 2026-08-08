@@ -21,11 +21,19 @@ hardened remote-access product.
 
 ## Quick Start
 
-On the Mac, start WinBridge AI:
+Install the CLI on the control computer (Mac, Linux, or Windows with Node.js 18+):
 
 ```bash
-npm start
+npm install -g winbridge
 ```
+
+Start WinBridge AI:
+
+```bash
+winbridge start
+```
+
+The same command works from a checkout with `npm start`.
 
 The Mac terminal prints the Mac control console URL and one or more Windows
 pairing URLs, for example:
@@ -64,9 +72,9 @@ Once the Windows agent says it is connected, return to the Mac console or use
 the CLI:
 
 ```bash
-npm run status
-npm run run -- "hostname; whoami"
-npm run screenshot
+winbridge status
+winbridge run "hostname; whoami"
+winbridge screenshot
 ```
 
 In other words, the normal flow is still:
@@ -77,25 +85,32 @@ Mac starts server -> Mac opens /console -> Windows opens pairing URL -> Windows 
 
 ## Runtime Data
 
-By default, local runtime state stays inside this repository:
+When installed from npm, runtime data is stored outside the package so global
+installs remain writable:
 
-- state and logs: `.state/state.json`
-- optional pairing token: `.state/pairing-token`
-- generated SSH key: `.state/ssh/winbridge_windows_ed25519`
-- screenshots: `.state/screenshots/`
-- messages, jobs, agents, devices, and logs: `.state/state.json`
-- files served to Windows: `artifacts/`
+- macOS/Linux: `~/.local/state/winbridge/`
+- Windows: `%LOCALAPPDATA%\winbridge\`
+- state and logs: `<data-dir>/state/state.json`
+- pairing token: `<data-dir>/state/pairing-token`
+- screenshots: `<data-dir>/state/screenshots/`
+- files served to Windows: `<data-dir>/artifacts/`
 
-Drop an installer into `artifacts/`, then use **Install Latest Artifact** from
+Use `winbridge start --data-dir <path>` or `WINBRIDGE_DATA_DIR` to choose a
+different root. `WINBRIDGE_STATE_DIR` and `WINBRIDGE_ARTIFACTS_DIR` remain
+available for separate overrides.
+
+Drop an installer into `<data-dir>/artifacts/`, then use **Install Latest Artifact** from
 the web console or run:
 
 ```bash
-npm run install-artifact
+winbridge install-artifact
 ```
 
 ## Environment Variables
 
 - `WINBRIDGE_PORT`: server port, default `47832`
+- `WINBRIDGE_HOST`: listen address, default `0.0.0.0`
+- `WINBRIDGE_DATA_DIR`: runtime data root
 - `WINBRIDGE_STATE_DIR`: custom state directory
 - `WINBRIDGE_ARTIFACTS_DIR`: custom artifact directory
 - `WINBRIDGE_SSH_KEY`: custom SSH private key path
@@ -130,11 +145,12 @@ Windows from the Mac.
 ## Security Model
 
 WinBridge AI binds to `0.0.0.0` so Windows machines on the LAN can reach it.
-Token checks are off by default to keep the Windows pairing flow copy-paste
-friendly on a trusted LAN. To require a token, start the server with:
+Token checks are enabled by default. The first start generates a local pairing
+token and embeds it in the URLs and one-line Windows commands printed by the
+CLI. To explicitly disable authentication on an isolated trusted network:
 
 ```bash
-WINBRIDGE_AUTH_REQUIRED=1 npm start
+winbridge start --auth none
 ```
 
 When token checks are enabled, the printed pairing URL becomes sensitive. Run

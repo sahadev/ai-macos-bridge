@@ -19,12 +19,22 @@ import { fileURLToPath } from 'node:url'
 const productName = 'WinBridge AI'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)))
 const scriptsDir = path.join(root, 'scripts')
-const stateDir = path.resolve(process.env.WINBRIDGE_STATE_DIR || path.join(root, '.state'))
-const artifactsDir = path.resolve(process.env.WINBRIDGE_ARTIFACTS_DIR || path.join(root, 'artifacts'))
+
+function defaultDataDir() {
+  if (process.env.WINBRIDGE_DATA_DIR) return path.resolve(process.env.WINBRIDGE_DATA_DIR)
+  if (process.platform === 'win32') {
+    return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'winbridge')
+  }
+  return path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'winbridge')
+}
+
+const stateDir = path.resolve(process.env.WINBRIDGE_STATE_DIR || path.join(defaultDataDir(), 'state'))
+const artifactsDir = path.resolve(process.env.WINBRIDGE_ARTIFACTS_DIR || path.join(defaultDataDir(), 'artifacts'))
 const screenshotsDir = path.join(stateDir, 'screenshots')
 const statePath = path.join(stateDir, 'state.json')
 const tokenPath = path.join(stateDir, 'pairing-token')
-const port = Number(process.env.WINBRIDGE_PORT || '47832')
+const port = normalizePort(process.env.WINBRIDGE_PORT)
+const host = String(process.env.WINBRIDGE_HOST || '0.0.0.0').trim() || '0.0.0.0'
 const keyPath = process.env.WINBRIDGE_SSH_KEY || path.join(stateDir, 'ssh', 'winbridge_windows_ed25519')
 const publicKeyPath = `${keyPath}.pub`
 const tokenAuthRequired = shouldRequireTokenAuth(process.env)
@@ -43,6 +53,14 @@ function loadState() {
   }
 }
 
+function normalizePort(value) {
+  const parsed = Number(value || 47832)
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new Error('WINBRIDGE_PORT must be an integer between 1 and 65535')
+  }
+  return parsed
+}
+
 function saveState() {
   mkdirSync(stateDir, { recursive: true })
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`)
@@ -54,15 +72,17 @@ function ensureKey() {
     const result = spawnSync('ssh-keygen', ['-t', 'ed25519', '-f', keyPath, '-N', '', '-C', 'winbridge-windows-remote'], {
       stdio: 'inherit',
     })
-    if (result.status !== 0) {
-      throw new Error('Failed to create Windows SSH key with ssh-keygen')
-    }
+    if (result.status !== 0) return ''
   }
-  return readFileSync(publicKeyPath, 'utf8').trim()
+  try {
+    return readFileSync(publicKeyPath, 'utf8').trim()
+  } catch {
+    return ''
+  }
 }
 
 const publicKey = ensureKey()
-const pairingToken = tokenAuthRequired ? process.env.WINBRIDGE_PAIRING_TOKEN || ensurePairingToken() : ''
+const pairingToken = tokenAuthRequired ? resolvePairingToken() : ''
 
 function normalizeEnvValue(value) {
   return String(value || '').trim().toLowerCase()
@@ -72,17 +92,9 @@ function isTruthyEnv(value) {
   return ['1', 'true', 'yes', 'on'].includes(normalizeEnvValue(value))
 }
 
-function isTokenAuthMode(value) {
-  return normalizeEnvValue(value) === 'token'
-}
-
-function hasExplicitPairingToken(env) {
-  return Boolean(String(env.WINBRIDGE_PAIRING_TOKEN || '').trim())
-}
-
 function shouldRequireTokenAuth(env) {
   if (isTruthyEnv(env.WINBRIDGE_AUTH_DISABLED)) return false
-  return isTruthyEnv(env.WINBRIDGE_AUTH_REQUIRED) || isTokenAuthMode(env.WINBRIDGE_AUTH) || hasExplicitPairingToken(env)
+  return true
 }
 
 function ensurePairingToken() {
@@ -96,6 +108,14 @@ function ensurePairingToken() {
   const token = randomBytes(24).toString('base64url')
   writeFileSync(tokenPath, `${token}\n`, { mode: 0o600 })
   return token
+}
+
+function resolvePairingToken() {
+  const explicit = String(process.env.WINBRIDGE_PAIRING_TOKEN || '').trim()
+  if (!explicit) return ensurePairingToken()
+  mkdirSync(stateDir, { recursive: true })
+  writeFileSync(tokenPath, `${explicit}\n`, { mode: 0o600 })
+  return explicit
 }
 
 function lanAddresses() {
@@ -195,6 +215,7 @@ function renderLockedPage(req) {
 }
 
 function bootstrapCommand(address = 'HOST_IP') {
+  if (!publicKey) return 'SSH bootstrap is unavailable because ssh-keygen is not installed on the host.'
   return `Set-ExecutionPolicy -Scope Process Bypass -Force; irm '${psSingleQuote(addTokenToUrl(`${publicUrl(address)}/run_bootstrap.ps1`))}' | iex`
 }
 
@@ -1787,13 +1808,13 @@ const server = createServer(async (req, res) => {
   }
 })
 
-server.listen(port, '0.0.0.0', () => {
+server.listen(port, host, () => {
   mkdirSync(artifactsDir, { recursive: true })
   console.log(`${productName} server is running.`)
-  console.log(`SSH key: ${keyPath}`)
+  console.log(`SSH key: ${publicKey ? keyPath : 'unavailable (ssh-keygen not installed)'}`)
   console.log(`State: ${stateDir}`)
   console.log(`Artifacts: ${artifactsDir}`)
-  console.log(`Auth: ${tokenAuthRequired ? 'pairing token enabled' : 'disabled by default'}`)
+  console.log(`Auth: ${tokenAuthRequired ? 'pairing token enabled' : 'disabled by explicit override'}`)
   console.log('')
   console.log('Open the Mac control console here:')
   console.log(`  ${addTokenToUrl(`http://127.0.0.1:${port}/console`)}`)

@@ -1,10 +1,21 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const stateDir = path.resolve(process.env.WINBRIDGE_STATE_DIR || path.join(root, '.state'))
+
+function defaultDataDir() {
+  if (process.env.WINBRIDGE_DATA_DIR) return path.resolve(process.env.WINBRIDGE_DATA_DIR)
+  if (process.platform === 'win32') {
+    return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'winbridge')
+  }
+  return path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'winbridge')
+}
+
+const stateDir = path.resolve(process.env.WINBRIDGE_STATE_DIR || path.join(defaultDataDir(), 'state'))
 const tokenPath = path.join(stateDir, 'pairing-token')
 const port = Number(process.env.WINBRIDGE_PORT || '47832')
 const baseUrl = process.env.WINBRIDGE_URL || `http://127.0.0.1:${port}`
@@ -12,6 +23,7 @@ const tokenAuthRequired = shouldRequireTokenAuth(process.env)
 
 function usage() {
   console.log(`Usage:
+  winbridge start [options]
   winbridge status
   winbridge run <powershell>
   winbridge screenshot
@@ -25,7 +37,16 @@ Environment:
   WINBRIDGE_PAIRING_TOKEN=<token>
   WINBRIDGE_AUTH_REQUIRED=1
   WINBRIDGE_AUTH=token
-  WINBRIDGE_AUTH_DISABLED=1`)
+  WINBRIDGE_AUTH_DISABLED=1
+
+Start options:
+  --port <number>          Listen port (default: 47832)
+  --host <address>         Listen address (default: 0.0.0.0)
+  --data-dir <path>        Runtime data root
+  --state-dir <path>       State directory
+  --artifacts-dir <path>   Artifact directory
+  --token <token>          Set a pairing token
+  --auth <token|none>      Select authentication mode (default: token)`)
 }
 
 function normalizeEnvValue(value) {
@@ -36,17 +57,9 @@ function isTruthyEnv(value) {
   return ['1', 'true', 'yes', 'on'].includes(normalizeEnvValue(value))
 }
 
-function isTokenAuthMode(value) {
-  return normalizeEnvValue(value) === 'token'
-}
-
-function hasExplicitPairingToken(env) {
-  return Boolean(String(env.WINBRIDGE_PAIRING_TOKEN || '').trim())
-}
-
 function shouldRequireTokenAuth(env) {
   if (isTruthyEnv(env.WINBRIDGE_AUTH_DISABLED)) return false
-  return isTruthyEnv(env.WINBRIDGE_AUTH_REQUIRED) || isTokenAuthMode(env.WINBRIDGE_AUTH) || hasExplicitPairingToken(env)
+  return true
 }
 
 function readToken() {
@@ -98,6 +111,63 @@ function summarizeStatus(status) {
   console.log(`logs: ${status.logs.length}`)
 }
 
+function parseStartOptions(args) {
+  const env = { ...process.env }
+  for (let index = 0; index < args.length; index += 1) {
+    const option = args[index]
+    const value = args[index + 1]
+    if (['--port', '--host', '--data-dir', '--state-dir', '--artifacts-dir', '--token'].includes(option)) {
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${option}`)
+      if (option === '--port') {
+        const parsed = Number(value)
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+          throw new Error('Port must be an integer between 1 and 65535')
+        }
+        env.WINBRIDGE_PORT = String(parsed)
+      }
+      if (option === '--host') env.WINBRIDGE_HOST = value
+      if (option === '--data-dir') env.WINBRIDGE_DATA_DIR = value
+      if (option === '--state-dir') env.WINBRIDGE_STATE_DIR = value
+      if (option === '--artifacts-dir') env.WINBRIDGE_ARTIFACTS_DIR = value
+      if (option === '--token') {
+        env.WINBRIDGE_PAIRING_TOKEN = value
+        delete env.WINBRIDGE_AUTH_DISABLED
+      }
+      index += 1
+      continue
+    }
+    if (option === '--auth') {
+      if (!value || value.startsWith('--')) throw new Error('Missing value for --auth')
+      if (value === 'token') {
+        env.WINBRIDGE_AUTH_REQUIRED = '1'
+        delete env.WINBRIDGE_AUTH_DISABLED
+      } else if (value === 'none') {
+        env.WINBRIDGE_AUTH_DISABLED = '1'
+      } else {
+        throw new Error('--auth must be token or none')
+      }
+      index += 1
+      continue
+    }
+    throw new Error(`Unknown start option: ${option}`)
+  }
+  return env
+}
+
+async function startServer(args) {
+  const child = spawn(process.execPath, [path.join(root, 'server.mjs')], {
+    env: parseStartOptions(args),
+    stdio: 'inherit',
+  })
+  await new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('exit', (code, signal) => {
+      process.exitCode = signal ? 1 : code ?? 0
+      resolve()
+    })
+  })
+}
+
 async function main() {
   const [command, ...args] = process.argv.slice(2)
   try {
@@ -109,6 +179,10 @@ async function main() {
       const status = await api('/api/status')
       if (args.includes('--json')) printJson(status)
       else summarizeStatus(status)
+      return
+    }
+    if (command === 'start') {
+      await startServer(args)
       return
     }
     if (command === 'run') {

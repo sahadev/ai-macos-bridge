@@ -8,14 +8,13 @@ PowerShell scripts, so access to the pairing URL must be treated as sensitive.
 
 - The server listens on `0.0.0.0` so Windows machines on the same LAN can reach
   it.
-- Token checks are off by default for trusted LAN use.
-- When token checks are enabled, a local pairing token is generated at
-  `.state/pairing-token`.
-- When token checks are enabled, web console, API routes, file routes, and
-  Windows agent callbacks require the token.
-- When token checks are enabled, the token is embedded into the generated
-  Windows commands.
-- Runtime state, logs, screenshots, and generated SSH keys stay under `.state/`.
+- Token checks are enabled by default.
+- A local pairing token is generated at `<data-dir>/state/pairing-token`.
+- Web console, API routes, file routes, and Windows agent callbacks require the token.
+- The token is embedded into the generated Windows commands.
+- Runtime state, logs, screenshots, and generated SSH keys stay under the user
+  data directory (`~/.local/state/winbridge` on macOS/Linux or
+  `%LOCALAPPDATA%\winbridge` on Windows).
 
 ## Operator Rules
 
@@ -23,22 +22,23 @@ PowerShell scripts, so access to the pairing URL must be treated as sensitive.
 - If token checks are enabled, do not paste the pairing URL into chats, tickets,
   logs, or public documents.
 - Stop the server when the Windows session is complete.
-- Delete `.state/pairing-token` to rotate the local token.
-- Delete `.state/ssh/` or remove the Windows `authorized_keys` entry to revoke
+- Delete `<data-dir>/state/pairing-token` to rotate the local token.
+- Delete `<data-dir>/state/ssh/` or remove the Windows `authorized_keys` entry to revoke
   optional SSH access.
 
-## Optional Token Mode
+## Explicit Token Configuration
 
-Require token checks when you want a stricter trusted-LAN session:
+The default is already token-authenticated. You can provide a stable token when
+automating startup:
 
 ```bash
 WINBRIDGE_AUTH_REQUIRED=1 npm start
 ```
 
-Equivalent form:
+Equivalent CLI form:
 
 ```bash
-WINBRIDGE_AUTH=token npm start
+winbridge start --token "choose-a-long-random-token"
 ```
 
 Providing a fixed token also enables token checks:
@@ -49,8 +49,7 @@ WINBRIDGE_PAIRING_TOKEN="choose-a-long-random-token" npm start
 
 ## Explicit Bypass
 
-Token checks are already off by default. This override is only useful when a
-parent environment sets auth variables and you need to force them off:
+Only use this on an isolated, trusted network:
 
 ```bash
 WINBRIDGE_AUTH_DISABLED=1 npm start

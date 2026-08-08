@@ -20,11 +20,19 @@ WinBridge AI 是一个本地优先的 Mac 到 Windows 操作层。它不是单�
 
 ## 快速开始
 
-在 Mac 上启动 WinBridge AI：
+在控制端（Mac、Linux，或安装了 Node.js 18+ 的 Windows）安装 CLI：
 
 ```bash
-npm start
+npm install -g winbridge
 ```
+
+启动 WinBridge AI：
+
+```bash
+winbridge start
+```
+
+在源码仓库内使用时，也可以运行 `npm start`。
 
 Mac 终端会打印 Mac 控制台 URL，以及一个或多个 Windows 配对 URL，例如：
 
@@ -61,9 +69,9 @@ http://127.0.0.1:47832/console
 当 Windows Agent 显示已连接后，回到 Mac 控制台，或使用 CLI：
 
 ```bash
-npm run status
-npm run run -- "hostname; whoami"
-npm run screenshot
+winbridge status
+winbridge run "hostname; whoami"
+winbridge screenshot
 ```
 
 也就是说，正常使用流程是：
@@ -74,25 +82,30 @@ Mac 启动 server -> Mac 打开 /console -> Windows 浏览器打开配对 URL ->
 
 ## 运行时数据
 
-默认情况下，运行时数据都保存在当前仓库目录内：
+通过 npm 全局安装时，运行时数据不会写入 npm 包目录，而是保存在用户数据目录：
 
-- 状态和日志：`.state/state.json`
-- 可选配对 token：`.state/pairing-token`
-- 生成的 SSH key：`.state/ssh/winbridge_windows_ed25519`
-- 截图：`.state/screenshots/`
-- 消息、Jobs、Agent、设备和日志：`.state/state.json`
-- 分发给 Windows 的文件：`artifacts/`
+- macOS/Linux：`~/.local/state/winbridge/`
+- Windows：`%LOCALAPPDATA%\winbridge\`
+- 状态和日志：`<data-dir>/state/state.json`
+- 配对 token：`<data-dir>/state/pairing-token`
+- 截图：`<data-dir>/state/screenshots/`
+- 分发给 Windows 的文件：`<data-dir>/artifacts/`
 
-如果要让 Windows 安装某个构建产物，可以把安装包放到 `artifacts/`，然后在 Web
+可以使用 `winbridge start --data-dir <path>` 或 `WINBRIDGE_DATA_DIR` 指定数据根目录。
+也可以继续单独指定 `WINBRIDGE_STATE_DIR` 和 `WINBRIDGE_ARTIFACTS_DIR`。
+
+如果要让 Windows 安装某个构建产物，可以把安装包放到 `<data-dir>/artifacts/`，然后在 Web
 控制台点击 **Install Latest Artifact**，或在 Mac 上运行：
 
 ```bash
-npm run install-artifact
+winbridge install-artifact
 ```
 
 ## 环境变量
 
 - `WINBRIDGE_PORT`：server 端口，默认 `47832`
+- `WINBRIDGE_HOST`：监听地址，默认 `0.0.0.0`
+- `WINBRIDGE_DATA_DIR`：运行时数据根目录
 - `WINBRIDGE_STATE_DIR`：自定义状态目录
 - `WINBRIDGE_ARTIFACTS_DIR`：自定义 artifact 目录
 - `WINBRIDGE_SSH_KEY`：自定义 SSH 私钥路径
@@ -126,14 +139,13 @@ Windows”的具体示例。
 ## 安全模型
 
 WinBridge AI 默认绑定到 `0.0.0.0`，这样同一局域网里的 Windows 机器才能访问
-Mac 上的控制服务。为了让 Windows 端配对流程更顺手，token 校验默认关闭；
-在可信局域网里，Windows 浏览器可以直接打开 Mac 打印出来的 URL，不需要手动
-输入 token。
+Mac 上的控制服务。token 校验默认开启。首次启动会生成本地配对 token，并将其
+写入 CLI 打印的控制台 URL、配对 URL 和 Windows 一行命令中。
 
-如果你希望启用 token 校验，可以这样启动：
+如果是在隔离且可信的网络中，确实需要关闭认证，可以这样启动：
 
 ```bash
-WINBRIDGE_AUTH_REQUIRED=1 npm start
+winbridge start --auth none
 ```
 
 启用 token 后，Mac 终端打印出来的配对 URL 就是敏感信息，不要发到公开聊天、

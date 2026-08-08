@@ -1,19 +1,30 @@
 {
   "name": "winbridge",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
   "description": "A local-first bridge for operating Windows machines from Mac-side AI tools.",
   "bin": {
-    "winbridge": "./bin/winbridge.mjs"
+    "winbridge": "bin/winbridge.mjs"
+  },
+  "files": [
+    "bin",
+    "server.mjs",
+    "scripts",
+    "docs",
+    "README.md",
+    "README_CN.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node bin/winbridge.mjs start",
     "status": "node bin/winbridge.mjs status",
     "run": "node bin/winbridge.mjs run",
     "screenshot": "node bin/winbridge.mjs screenshot",
     "install-artifact": "node bin/winbridge.mjs install-artifact",
-    "check": "node --check server.mjs && node --check bin/winbridge.mjs"
+    "check": "node --check server.mjs && node --check bin/winbridge.mjs",
+    "prepublishOnly": "npm run check"
   },
   "engines": {
     "node": ">=18"
