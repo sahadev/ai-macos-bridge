@@ -24,7 +24,7 @@ hardened remote-access product.
 Install the CLI on the control computer (Mac, Linux, or Windows with Node.js 18+):
 
 ```bash
-npm install -g winbridge
+npm install -g @shangbin/winbridge
 ```
 
 Start WinBridge AI:

@@ -1,5 +1,5 @@
 {
-  "name": "winbridge",
+  "name": "@shangbin/winbridge",
   "version": "0.2.0",
   "type": "module",
   "description": "A local-first bridge for operating Windows machines from Mac-side AI tools.",

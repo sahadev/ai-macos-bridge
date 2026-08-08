@@ -23,7 +23,7 @@ WinBridge AI 是一个本地优先的 Mac 到 Windows 操作层。它不是单�
 在控制端（Mac、Linux，或安装了 Node.js 18+ 的 Windows）安装 CLI：
 
 ```bash
-npm install -g winbridge
+npm install -g @shangbin/winbridge
 ```
 
 启动 WinBridge AI：
