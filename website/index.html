@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WinBridge AI</title>
-  <meta name="description" content="通过本地优先的桥接工具，用 Mac 侧 AI 操作 Windows。" />
+  <title>MacBridge AI</title>
+  <meta name="description" content="通过本地优先的桥接工具，用 Mac 侧 AI 操作 macOS。" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="WinBridge AI home">
+    <a class="brand" href="#top" aria-label="MacBridge AI home">
       <span class="brand-mark"></span>
-      <span>WinBridge AI</span>
+      <span>MacBridge AI</span>
     </a>
     <nav>
       <a href="#how" data-i18n="nav.how">工作方式</a>
@@ -27,21 +27,21 @@
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow" data-i18n="hero.eyebrow">Mac 控制面。Windows 操作层。</p>
-        <h1 data-i18n="hero.title">用 Mac 侧 AI 操作 Windows。</h1>
+        <p class="eyebrow" data-i18n="hero.eyebrow">Mac 控制面。macOS 操作层。</p>
+        <h1 data-i18n="hero.title">用 Mac 侧 AI 操作 macOS。</h1>
         <p class="lede" data-i18n="hero.lede">
-          WinBridge AI 让 Mac 上的 Agent 获得一个真实可用的 Windows 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 Windows 会话能够自动化的任何工作流。
+          MacBridge AI 让 Mac 上的 Agent 获得一个真实可用的 macOS 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 macOS 会话能够自动化的任何工作流。
         </p>
         <div class="hero-actions">
-          <code>npm i -g ai-windows-bridge</code>
-          <a class="button" href="https://github.com/sahadev/ai-windows-bridge/blob/main/README_CN.md" data-doc-link data-i18n="hero.setupLink">查看中文文档</a>
+          <code>npm i -g ai-macos-bridge</code>
+          <a class="button" href="https://github.com/sahadev/ai-macos-bridge/blob/main/README_CN.md" data-doc-link data-i18n="hero.setupLink">查看中文文档</a>
         </div>
       </div>
 
-      <div class="console" aria-label="WinBridge AI control preview">
+      <div class="console" aria-label="MacBridge AI control preview">
         <div class="console-top">
           <span></span><span></span><span></span>
-          <strong>winbridge://control</strong>
+          <strong>macbridge://control</strong>
         </div>
         <div class="console-grid">
           <div>
@@ -57,14 +57,14 @@
             <b>3</b>
           </div>
         </div>
-        <pre data-i18n="preview.terminal">$ winbridge run "Get-Process | Select -First 5"
+        <pre data-i18n="preview.terminal">$ macbridge run "sw_vers; whoami"
 任务已加入队列 20260613-ops-01
 
-$ winbridge screenshot
-已捕获 winbridge-screenshot-20260613.png
+$ macbridge screenshot
+已捕获 macbridge-screenshot-20260613.png
 
-$ winbridge run "Start-Process notepad"
-Windows 进程已启动……</pre>
+$ macbridge run "open -a Transporter"
+Transporter 已激活……</pre>
       </div>
     </section>
 
@@ -76,47 +76,47 @@ Windows 进程已启动……</pre>
       <div class="quickstart-layout">
         <article class="quick-card">
           <span>01</span>
-          <h3 data-i18n="quick.step1Title">在 Mac 上启动 WinBridge AI</h3>
-          <p data-i18n="quick.step1Body">在 Mac 上启动本地服务。终端会打印 Mac 控制台 URL，以及 Windows 可以打开的局域网 URL。</p>
-          <pre data-i18n="quick.step1Code">npm install -g ai-windows-bridge
-winbridge start
+          <h3 data-i18n="quick.step1Title">在 Mac 上启动 MacBridge AI</h3>
+          <p data-i18n="quick.step1Body">在 Mac 上启动本地服务。终端会打印 Mac 控制台 URL，以及 macOS 可以打开的局域网 URL。</p>
+          <pre data-i18n="quick.step1Code">npm install -g ai-macos-bridge
+macbridge start
 
 # Mac 控制台：
-http://127.0.0.1:47832/console?code=123456
+http://127.0.0.1:47833/console?code=123456
 
-# Windows 配对地址：
-http://192.168.0.110:47832/?code=123456</pre>
+# macOS 配对地址：
+http://192.168.0.110:47833/?code=123456</pre>
         </article>
         <article class="quick-card quick-card-feature">
           <span>02</span>
-          <h3 data-i18n="quick.step2Title">在 Windows 打开 Mac URL</h3>
-          <p data-i18n="quick.step2Body">用 Windows 浏览器打开终端打印的 URL；如果页面提示，输入 6 位配对码，再复制 Agent 命令到 PowerShell 运行。</p>
+          <h3 data-i18n="quick.step2Title">在远端 macOS 打开控制面 URL</h3>
+          <p data-i18n="quick.step2Body">用远端 macOS 浏览器打开配对 URL（跨网络时先走 SSH 反向隧道），输入 6 位配对码，再复制 Agent 命令到终端运行或安装为 LaunchAgent。</p>
           <div class="agent-sample" aria-label="LAN Agent pairing preview">
             <div>
               <small>LAN Agent</small>
-              <strong data-i18n="quick.agentStatus">准备连接当前 Windows 会话</strong>
+              <strong data-i18n="quick.agentStatus">准备连接当前 macOS 会话</strong>
             </div>
             <span data-i18n="quick.copyCommand">复制 Agent 命令</span>
           </div>
         </article>
         <article class="quick-card">
           <span>03</span>
-          <h3 data-i18n="quick.step3Title">回到 Mac 操作 Windows</h3>
-          <p data-i18n="quick.step3Body">保持 Windows PowerShell Agent 窗口打开。回到 Mac 后，用 /console 查看 Agent、消息、截图、任务、日志和命令输出。</p>
-          <pre data-i18n="quick.step3Code">winbridge status
-winbridge run "hostname; whoami"
-winbridge screenshot</pre>
+          <h3 data-i18n="quick.step3Title">回到控制电脑操作远端 macOS</h3>
+          <p data-i18n="quick.step3Body">保持 Agent 运行。回到控制电脑后，用 /console 或 CLI 查看 Agent、截图、任务、产物和命令输出。</p>
+          <pre data-i18n="quick.step3Code">macbridge status
+macbridge run "hostname; whoami"
+macbridge screenshot</pre>
         </article>
       </div>
       <p class="quick-note" data-i18n="quick.note">
-        用户只输入 6 位配对码；浏览器会话、CLI、API 和 Windows Agent 仍由内部高强度凭据保护。
+        用户只输入 6 位配对码；浏览器会话、CLI、API 和 macOS Agent 仍由内部高强度凭据保护。
       </p>
     </section>
 
     <section class="band" id="how">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="how.eyebrow">工作方式</p>
-        <h2 data-i18n="how.title">一个桥接工具，两台机器，一个完整的 Windows 操作面。</h2>
+        <h2 data-i18n="how.title">一个桥接工具，两台机器，一个完整的 macOS 操作面。</h2>
       </div>
       <div class="steps">
         <article>
@@ -126,13 +126,13 @@ winbridge screenshot</pre>
         </article>
         <article>
           <span>02</span>
-          <h3 data-i18n="how.step2Title">配对 Windows</h3>
-          <p data-i18n="how.step2Body">在 Windows 浏览器打开 URL，按提示输入 6 位配对码，再复制页面生成的 PowerShell Agent 命令并运行。</p>
+          <h3 data-i18n="how.step2Title">配对远端 macOS</h3>
+          <p data-i18n="how.step2Body">在远端 macOS 浏览器打开 URL，输入 6 位配对码，再复制页面生成的 Agent 命令并运行，或安装为 LaunchAgent 常驻 GUI 会话。</p>
         </article>
         <article>
           <span>03</span>
           <h3 data-i18n="how.step3Title">让 AI 操作</h3>
-          <p data-i18n="how.step3Body">通过 Web 控制台、CLI 和未来的 MCP 工具，用命令、文件、进程、日志、截图和任务模板来操作 Windows。</p>
+          <p data-i18n="how.step3Body">通过 Web 控制台、CLI 和未来的 MCP 工具，用命令、文件、进程、日志、截图和任务模板来操作 macOS。</p>
         </article>
       </div>
     </section>
@@ -141,7 +141,7 @@ winbridge screenshot</pre>
       <div>
         <h2 data-i18n="capabilities.title">不只是构建。它是在操作整台机器。</h2>
         <p data-i18n="capabilities.body">
-          构建和安装只是示例。产品方向是通用的 Windows 控制面，能力边界取决于连接用户的权限和 Windows 上可用的自动化工具。
+          构建和安装只是示例。产品方向是通用的 macOS 控制面，能力边界取决于连接用户的权限和 macOS 上可用的自动化工具。
         </p>
       </div>
       <ul>
@@ -161,19 +161,19 @@ winbridge screenshot</pre>
       </div>
       <div class="security-layout">
         <p data-i18n="security.body">
-          WinBridge AI 优先面向可信局域网。用户只输入 6 位配对码，控制台、API 和 Agent 回调仍由自动生成的高强度 token 保护。
+          MacBridge AI 优先面向可信局域网。用户只输入 6 位配对码，控制台、API 和 Agent 回调仍由自动生成的高强度 token 保护。
         </p>
-        <pre>WINBRIDGE_PORT=47832
-WINBRIDGE_STATE_DIR=.state
-WINBRIDGE_PAIRING_CODE=123456</pre>
+        <pre>MACBRIDGE_PORT=47833
+MACBRIDGE_STATE_DIR=.state
+MACBRIDGE_PAIRING_CODE=123456</pre>
       </div>
     </section>
   </main>
 
   <footer>
-    <span>WinBridge AI</span>
-    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/security.md" data-i18n="footer.security">安全说明</a>
-    <a href="https://github.com/sahadev/ai-windows-bridge/blob/main/docs/protocol.md" data-i18n="footer.protocol">协议</a>
+    <span>MacBridge AI</span>
+    <a href="https://github.com/sahadev/ai-macos-bridge/blob/main/docs/security.md" data-i18n="footer.security">安全说明</a>
+    <a href="https://github.com/sahadev/ai-macos-bridge/blob/main/docs/protocol.md" data-i18n="footer.protocol">协议</a>
   </footer>
   <script src="./site.js"></script>
 </body>

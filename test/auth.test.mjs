@@ -11,7 +11,7 @@ import {
 
 test('token authentication is secure by default and has an explicit bypass', () => {
   assert.equal(shouldRequireTokenAuth({}), true)
-  assert.equal(shouldRequireTokenAuth({ WINBRIDGE_AUTH_DISABLED: '1' }), false)
+  assert.equal(shouldRequireTokenAuth({ MACBRIDGE_AUTH_DISABLED: '1' }), false)
 })
 
 test('six-digit pairing codes preserve leading zeroes', () => {

@@ -1,169 +1,152 @@
-# WinBridge AI
+# MacBridge AI
 
 [English](README.md) | [中文](README_CN.md)
 
-通过 Mac 侧 AI 操作一台 Windows 电脑。
+通过本机 AI 操作一台远端 macOS 电脑。
 
-WinBridge AI 是一个本地优先的 Mac 到 Windows 操作层。它不是单一的构建或安
-装工具，而是让 Mac 侧 AI 获得一个真实可用的 Windows 执行面：执行命令和脚本、
-检查系统环境、移动文件、启动进程、安装软件、捕获截图、收集日志，并通过命令
-输出或屏幕状态形成反馈闭环。Windows 端不需要预先安装 AI 运行环境，也不需要
-先配置完整开发环境。你只需要在 Mac 上启动 WinBridge AI，然后在 Windows 浏览
-器里打开 Mac 打印出来的配对地址，复制页面里的命令到 PowerShell 运行，之后就
-可以从 Mac 控制 Windows。
+MacBridge AI 是从 [ai-windows-bridge](https://github.com/sahadev/ai-windows-bridge) fork 出来的 macOS 版本：一个本地优先的操作层。控制面跑在你的本机 Mac 上（Web 控制台 + CLI + API，后续规划 MCP），远端 macOS 只运行一个零 AI 依赖的轮询 bash Agent。本机 AI 可以借它执行 zsh 脚本、跑 AppleScript、截屏、取回构建产物、上传日志，再通过命令输出和屏幕截图形成闭环。
 
-## 当前状态
+## 工作方式
 
-这个仓库是从 GitMemo 的 Windows 控制和构建辅助工具中抽出来的独立产品种子版
-本。当前版本适合可信局域网内的操作、开发、调试、构建、QA 和验证流程，还不
-是面向公网远程控制的完整安全产品。
+```text
+本机 Mac（控制面 + AI）
+  ├─ macbridge server / console / CLI
+  ├─ 状态、截图、产物、任务队列
+  └─ 入站 HTTP 127.0.0.1:47833
+          ▲
+          │ 远端 Agent 出站轮询（局域网直连或 SSH 反向隧道）
+          │
+远端 macOS（执行面）
+  └─ bash 轮询 Agent（可装成 LaunchAgent，常驻 Aqua 图形会话）
+       ├─ /bin/zsh -l 执行脚本（默认 30 分钟超时，可取消）
+       ├─ /usr/bin/osascript 执行 AppleScript
+       ├─ /usr/sbin/screencapture 截图并回传
+       └─ 上传/下载产物、上报日志
+```
+
+- 远端不需要安装 Node.js、AI 运行时或开发环境，只要有系统自带的 bash/curl/base64。
+- 远端 Mac 用 `LaunchAgent` 运行时，Agent 处于已登录的图形会话中，适合截图、AppleScript 和 GUI 自动化（第一次使用仍需在远端桌面完成 macOS 隐私授权）。
+- 控制面与远端不在同一局域网时（例如 MacinCloud），用 SSH 反向隧道把控制面端口映射到远端 `127.0.0.1`，不需要把控制面暴露到公网。
 
 ## 快速开始
 
-在控制端（Mac、Linux，或安装了 Node.js 18+ 的 Windows）安装 CLI：
+在控制电脑（Mac，Node.js 18+）上：
 
 ```bash
-npm install -g ai-windows-bridge
+npm install -g ai-macos-bridge
+macbridge start
 ```
 
-启动 WinBridge AI：
+终端会打印 6 位配对码、控制台 URL 和给远端 macOS 的配对地址，例如：
+
+```text
+配对码：123456
+http://127.0.0.1:47833/console?code=123456
+http://192.168.0.110:47833/?code=123456
+```
+
+### 远端 Mac 在同一局域网
+
+1. 在远端 Mac 浏览器打开终端打印的配对地址，输入 6 位配对码。
+2. 页面提供两种方式：
+   - **临时运行 Agent**：复制命令到终端执行，保持窗口打开。
+   - **安装为 LaunchAgent（推荐）**：复制安装命令到终端执行，Agent 会常驻当前用户的 Aqua 图形会话并开机自启。
+3. 回到控制电脑，使用控制台或 CLI：
 
 ```bash
-winbridge start
+macbridge status
+macbridge preflight --wait
+macbridge run --wait "sw_vers; whoami"
+macbridge screenshot --wait
 ```
 
-在源码仓库内使用时，也可以运行 `npm start`。
+### 远端 Mac 在 MacinCloud 等跨网络环境
 
-终端会打印 6 位配对码、控制台 URL，以及一个或多个 Windows 配对 URL，例如：
-
-```text
-Pairing code: 123456
-http://127.0.0.1:47832/console?code=123456
-http://192.168.0.110:47832/?code=123456
-```
-
-在 Mac 上打开控制台：
-
-```text
-http://127.0.0.1:47832/console
-```
-
-控制台可以看到已连接的 LAN Agent、截图、双方消息、Jobs、上传日志和命令输出。
-你也可以在这里给 Windows 页面发消息、执行 PowerShell、请求截图，以及启动任务
-模板。
-
-在 Windows 电脑上：
-
-1. 用 Windows 浏览器打开终端打印的 URL；如果打开的是基础地址，输入 6 位配对码。
-2. 页面第一块就是 **Copy and run this Agent command**。
-3. 点击 **Copy Agent Command**。
-4. 把复制出来的命令粘贴到 Windows PowerShell 并运行。
-5. 保持这个 PowerShell 窗口打开，Mac 才能继续控制 Windows。
-6. 如果需要从 Windows 告诉 Mac 当前发生了什么，可以使用 **Send a message to Mac**。
-
-这个页面还会提供几个可选命令：
-
-- 启动不依赖 SSH 的轮询式 Windows Agent；
-- 可选：初始化 OpenSSH Server；
-- 可选：安装 Windows 构建环境。
-
-当 Windows Agent 显示已连接后，回到 Mac 控制台，或使用 CLI：
+本机先建立 SSH 反向隧道（远端 22 端口已可用，用免密密钥或交互密码均可）：
 
 ```bash
-winbridge status
-winbridge run "hostname; whoami"
-winbridge screenshot
+scripts/ssh-reverse-tunnel.sh user303039@TX088.macincloud.com
+# 等价于：
+ssh -N -R 47833:127.0.0.1:47833 user303039@TX088.macincloud.com
 ```
 
-也就是说，正常使用流程是：
+然后在远端 Mac 的 Windows App 桌面里，用 Safari 打开：
 
 ```text
-Mac 启动 server -> Mac 打开 /console -> Windows 浏览器打开配对 URL -> Windows 复制并运行 Agent 命令 -> Mac 控制 Windows
+http://127.0.0.1:47833/?code=<配对码>
 ```
+
+页面上的 Agent 命令会自动使用 `http://127.0.0.1:47833`，经隧道回连本机控制面。也可以先在远端终端里直接运行页面给出的命令完成配对与安装。
+
+## 常用 CLI
+
+```bash
+macbridge start [options]                     # 启动控制面
+macbridge status [--json]                     # 查看 Agent、任务、截图、产物、日志计数
+macbridge run [--wait] [--timeout 秒] <zsh>   # 在远端 zsh -l 里执行脚本
+macbridge applescript [--wait] <script>       # 在远端执行 AppleScript
+macbridge screenshot [--wait]                 # 截取远端主屏幕并回传
+macbridge preflight [--wait]                  # 远端环境预检（系统、Xcode、工具、GUI 会话）
+macbridge fetch [--wait] <远端文件路径>        # 把远端文件上传到控制面产物目录
+macbridge job <任务 ID> [--wait]              # 查看任务状态与日志（--wait 直到结束）
+macbridge cancel <任务 ID>                    # 取消排队或运行中的任务
+```
+
+`--wait` 在任务失败、取消或超时时以非零状态码退出，方便 AI/脚本直接判断。脚本支持用 `--timeout 秒` 指定超时（默认 1800 秒，最长 24 小时）。
+
+## 远端 macOS 权限（首次需要手动授权）
+
+macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远端 Windows App 桌面里操作一次：
+
+- **屏幕录制**：第一次 `macbridge screenshot` 时可能弹出授权提示，点允许；或到「系统设置 → 隐私与安全性 → 屏幕录制」里为运行 Agent 的程序（例如 `bash` / `Terminal`）打开开关。
+- **辅助功能 / 自动化**：使用 AppleScript 操作 `System Events`、点击或键入时会弹出提示，点允许；或到「系统设置 → 隐私与安全性 → 辅助功能 / 自动化」里授权。
+- 保持远端 Mac 处于已登录且未锁屏的桌面会话；`macbridge preflight --wait` 会输出控制台用户和 GUI 会话检查结果。
+- 建议在远端执行 `caffeinate -dimsu` 或关闭自动休眠，避免长任务期间休眠。
 
 ## 运行时数据
 
-通过 npm 全局安装时，运行时数据不会写入 npm 包目录，而是保存在用户数据目录：
-
-- macOS/Linux：`~/.local/state/winbridge/`
-- Windows：`%LOCALAPPDATA%\winbridge\`
-- 状态和日志：`<data-dir>/state/state.json`
-- 配对 token：`<data-dir>/state/pairing-token`
-- 截图：`<data-dir>/state/screenshots/`
-- 分发给 Windows 的文件：`<data-dir>/artifacts/`
-
-可以使用 `winbridge start --data-dir <path>` 或 `WINBRIDGE_DATA_DIR` 指定数据根目录。
-也可以继续单独指定 `WINBRIDGE_STATE_DIR` 和 `WINBRIDGE_ARTIFACTS_DIR`。
-
-如果要让 Windows 安装某个构建产物，可以把安装包放到 `<data-dir>/artifacts/`，然后在 Web
-控制台点击 **Install Latest Artifact**，或在 Mac 上运行：
-
-```bash
-winbridge install-artifact
-```
+- 控制电脑：
+  - 状态与日志：`~/.local/state/macbridge/state/state.json`
+  - 配对 token：`~/.local/state/macbridge/state/pairing-token`
+  - 截图：`~/.local/state/macbridge/state/screenshots/`
+  - 产物：`~/.local/state/macbridge/artifacts/`
+- 远端 Mac：
+  - LaunchAgent 安装路径：`~/.local/share/macbridge/agent.sh`
+  - LaunchAgent plist：`~/Library/LaunchAgents/com.macbridge.agent.plist`
+  - 日志：`~/Library/Logs/macbridge-agent.log`
+  - Agent 标识：`~/.local/state/macbridge/agent-id`
 
 ## 环境变量
 
-- `WINBRIDGE_PORT`：server 端口，默认 `47832`
-- `WINBRIDGE_HOST`：监听地址，默认 `0.0.0.0`
-- `WINBRIDGE_DATA_DIR`：运行时数据根目录
-- `WINBRIDGE_STATE_DIR`：自定义状态目录
-- `WINBRIDGE_ARTIFACTS_DIR`：自定义 artifact 目录
-- `WINBRIDGE_SSH_KEY`：自定义 SSH 私钥路径
-- `WINBRIDGE_PAIRING_CODE`：指定固定的 6 位浏览器配对码
-- `WINBRIDGE_AUTH_REQUIRED=1`：启用 token 校验，保护 Web 控制台、API 和 Windows Agent 回调
-- `WINBRIDGE_AUTH=token`：另一种启用 token 校验的写法
-- `WINBRIDGE_PAIRING_TOKEN`：指定固定 token，并自动启用 token 校验
-- `WINBRIDGE_AUTH_DISABLED=1`：强制关闭 token 校验，即使同时存在其他认证环境变量
+- `MACBRIDGE_PORT`：控制面端口，默认 `47833`
+- `MACBRIDGE_HOST`：监听地址，默认 `0.0.0.0`（只用隧道时建议改为 `127.0.0.1`）
+- `MACBRIDGE_PUBLIC_URL`：打印给远端的控制面地址（经隧道/反向代理时使用）
+- `MACBRIDGE_DATA_DIR`：运行时数据根目录
+- `MACBRIDGE_STATE_DIR`：自定义状态目录
+- `MACBRIDGE_ARTIFACTS_DIR`：自定义产物目录
+- `MACBRIDGE_PAIRING_CODE`：指定固定的 6 位浏览器配对码
+- `MACBRIDGE_AUTH_REQUIRED=1`：启用 token 校验
+- `MACBRIDGE_AUTH=token`：另一种启用 token 校验的写法
+- `MACBRIDGE_PAIRING_TOKEN`：指定固定 token，并自动启用 token 校验
+- `MACBRIDGE_AUTH_DISABLED=1`：强制关闭 token 校验
 
-## 产品方向
+启动选项：`--port`、`--host`、`--public-url`、`--data-dir`、`--state-dir`、`--artifacts-dir`、`--code`、`--token`、`--auth <token|none>`。
 
-WinBridge AI 的目标是成为一个通用的 Mac 到 Windows AI 操作层。核心定位不
-是“构建自动化”，而是：一旦 Windows 机器建立连接，Mac 侧 AI 就应该能做当前
-Windows 用户权限、PowerShell/脚本、文件、进程、已安装工具和屏幕反馈所允许
-的事情。
+## 卸载远端 Agent
 
-典型能力包括：
-
-- 让 AI 工具执行 Windows 命令；
-- 检查系统状态、环境变量、文件、进程和日志；
-- 在权限允许时上传、下载、创建、编辑、删除文件；
-- 启动应用、安装器、测试、脚本和诊断工具；
-- 捕获截图，让 AI 理解 Windows 桌面的可见状态；
-- 安装软件或构建产物，但这只是其中一个使用场景；
-- 运行构建、QA、问题复现、修复和运维模板；
-- 后续通过 MCP 暴露给 Codex、Claude、Cursor 等 Agent。
-
-它的边界取决于连接后的 Windows Agent 拥有的权限和可自动化能力。WinBridge
-AI 不应该被描述成单一用途的构建或安装工具；构建和安装只是“从 Mac 操作
-Windows”的具体示例。
+```bash
+/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
+rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"
+```
 
 ## 安全模型
 
-WinBridge AI 默认绑定到 `0.0.0.0`，这样同一局域网里的 Windows 机器才能访问
-Mac 上的控制服务。认证默认开启，用户只需要输入 6 位配对码；服务端会把短码
-换成 HttpOnly 浏览器会话，CLI、API 和 Windows Agent 则继续在内部使用高强度
-token。连续输入错误配对码会触发限流。
+控制面默认启用 token 认证和 6 位配对码。默认监听 `0.0.0.0` 是为了局域网配对；跨公网（如 MacinCloud）时请使用 SSH 反向隧道并配合 `--host 127.0.0.1`，不要把控制面直接暴露在公网。远端 Agent 以当前 macOS 用户权限执行任意排队脚本，请像对待 SSH 私钥一样对待配对码、配对 URL 和 token。
 
-如果是在隔离且可信的网络中，确实需要关闭认证，可以这样启动：
+详见 [docs/security.md](docs/security.md) 和 [docs/protocol.md](docs/protocol.md)。
 
-```bash
-winbridge start --auth none
-```
+## 当前状态与后续方向
 
-配对码和配对 URL 仍属于敏感信息，不要发到公开聊天、工单或日志里。无论是否
-启用认证，都建议只在可信网络中使用，任务结束后停止 server。
+当前版本是可用的种子版本：控制面 + 轮询 Agent、zsh/AppleScript 任务、截图、产物回传、环境预检、取消/超时已打通；仍然缺少 TLS、按 Agent 授权、命令审批门禁、日志脱敏和 MCP 工具层。下一步方向是把同一套控制面通过 MCP 暴露给 Codex、Claude、Cursor 等本机 AI 工具。
 
-如果要在可信局域网之外使用，请先阅读 [docs/security.md](docs/security.md)。
-
-## 网站
-
-独立产品网站位于 [website/](website/)。当前是静态站点，也可以直接打开：
-
-```bash
-open website/index.html
-```
-
-线上地址：
-
-[https://sahadev.github.io/ai-windows-bridge/](https://sahadev.github.io/ai-windows-bridge/)
+MacinCloud iOS 发布场景的完整操作示例见 [examples/macincloud-ios-release.md](examples/macincloud-ios-release.md)。

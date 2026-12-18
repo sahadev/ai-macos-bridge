@@ -1,174 +1,152 @@
-# WinBridge AI
+# MacBridge AI
 
 [English](README.md) | [中文](README_CN.md)
 
-Operate a Windows computer from a Mac-side AI.
+Operate a remote macOS machine from AI tools on your local Mac.
 
-WinBridge AI is a local-first operation layer for controlling Windows machines
-from a Mac. It gives a Mac-side AI a practical execution surface on Windows:
-run commands and scripts, inspect the environment, move files, launch processes,
-install software, capture screenshots, collect logs, and close the loop through
-visual or command output. Windows does not need an AI runtime or development
-setup up front. Start the bridge on the Mac, run the generated one-line command
-on Windows, then operate the machine from the Mac control plane.
+MacBridge AI is a macOS fork of [ai-windows-bridge](https://github.com/sahadev/ai-windows-bridge): a local-first operation layer. The control plane runs on your local Mac (web console, CLI, HTTP API, with MCP planned next), while the remote macOS machine only runs a zero-AI-dependency polling bash agent. Your local AI can use it to run zsh scripts, execute AppleScript, capture screenshots, fetch build artifacts, and upload logs, closing the loop with command output and visual feedback.
 
-## Status
+## How it works
 
-This repository is the extracted product seed from GitMemo's Windows control and
-build helper. The current version is useful for trusted-LAN operation,
-development, debugging, build, QA, and verification workflows. It is not yet a
-hardened remote-access product.
-
-## Quick Start
-
-Install the CLI on the control computer (Mac, Linux, or Windows with Node.js 18+):
-
-```bash
-npm install -g ai-windows-bridge
+```text
+Local Mac (control plane + AI)
+  ├─ macbridge server / console / CLI
+  ├─ state, screenshots, artifacts, job queue
+  └─ inbound HTTP 127.0.0.1:47833
+          ▲
+          │ outbound polling from remote agent (LAN or SSH reverse tunnel)
+          │
+Remote macOS (execution surface)
+  └─ bash polling agent (optionally a LaunchAgent in the Aqua GUI session)
+       ├─ run scripts with /bin/zsh -l (30 min default timeout, cancellable)
+       ├─ run AppleScript with /usr/bin/osascript
+       ├─ capture screenshots with /usr/sbin/screencapture and upload them
+       └─ upload/fetch artifacts and logs
 ```
 
-Start WinBridge AI:
+- The remote side needs no Node.js, no AI runtime, and no dev setup beyond built-in bash/curl/base64.
+- Running the agent as a LaunchAgent keeps it inside the logged-in GUI session, which is what screenshots, AppleScript, and GUI automation need. macOS privacy permissions still require a one-time approval on the remote desktop.
+- When the remote Mac is not on the same LAN (for example MacinCloud), forward the control port over an SSH reverse tunnel instead of exposing the control plane to the internet.
+
+## Quick start
+
+On the control computer (Mac, Node.js 18+):
 
 ```bash
-winbridge start
+npm install -g ai-macos-bridge
+macbridge start
 ```
 
-The same command works from a checkout with `npm start`.
-
-The terminal prints a six-digit pairing code, the control console URL, and one
-or more Windows pairing URLs, for example:
+The terminal prints a six-digit pairing code, the console URL, and pairing URLs for the remote macOS machine, for example:
 
 ```text
 Pairing code: 123456
-http://127.0.0.1:47832/console?code=123456
-http://192.168.0.110:47832/?code=123456
+http://127.0.0.1:47833/console?code=123456
+http://192.168.0.110:47833/?code=123456
 ```
 
-On the Mac, open the control console:
+### Remote Mac on the same LAN
+
+1. Open the printed pairing URL in the remote Mac's browser and enter the six-digit pairing code.
+2. The page offers two options:
+   - **Run the agent temporarily**: copy the command into Terminal and keep the window open.
+   - **Install as a LaunchAgent (recommended)**: copy the install command into Terminal; the agent starts at login inside the user's Aqua GUI session.
+3. Back on the control Mac, use the console or CLI:
+
+```bash
+macbridge status
+macbridge preflight --wait
+macbridge run --wait "sw_vers; whoami"
+macbridge screenshot --wait
+```
+
+### Remote Mac on MacinCloud or another network
+
+First open an SSH reverse tunnel from the local Mac (the remote SSH port 22 is reachable; key-based or interactive password auth both work):
+
+```bash
+scripts/ssh-reverse-tunnel.sh user303039@TX088.macincloud.com
+# equivalent to:
+ssh -N -R 47833:127.0.0.1:47833 user303039@TX088.macincloud.com
+```
+
+Then, inside the Windows App desktop session on the remote Mac, open Safari at:
 
 ```text
-http://127.0.0.1:47832/console
+http://127.0.0.1:47833/?code=<pairing code>
 ```
 
-The console is where you can see connected LAN agents, screenshots, messages,
-jobs, uploaded logs, and command output. You can also send a message to the
-Windows page, run PowerShell, request screenshots, and launch task templates.
+Generated agent commands automatically use `http://127.0.0.1:47833` and connect back to the local control plane through the tunnel. You can also run the page's command directly in the remote terminal.
 
-On the Windows computer:
-
-1. Open the printed URL in a Windows browser. If you opened the base address,
-   enter the six-digit pairing code.
-2. The first visible task is **Copy and run this Agent command**.
-3. Click **Copy Agent Command**.
-4. Paste it into Windows PowerShell and run it.
-5. Keep that PowerShell window open while the Mac controls Windows.
-6. Use **Send a message to Mac** if you need to report something from Windows.
-
-That page also provides optional commands for:
-
-- starting the polling Windows agent without SSH;
-- optionally bootstrapping OpenSSH Server;
-- optionally installing a Windows build environment.
-
-Once the Windows agent says it is connected, return to the Mac console or use
-the CLI:
+## CLI
 
 ```bash
-winbridge status
-winbridge run "hostname; whoami"
-winbridge screenshot
+macbridge start [options]                     # start the control plane
+macbridge status [--json]                     # counts for agents, jobs, screenshots, artifacts, logs
+macbridge run [--wait] [--timeout sec] <zsh>  # run a zsh script with zsh -l on the remote Mac
+macbridge applescript [--wait] <script>       # run AppleScript on the remote Mac
+macbridge screenshot [--wait]                 # capture the remote main display and upload it
+macbridge preflight [--wait]                  # inspect macOS/Xcode/tools/GUI session on the remote Mac
+macbridge fetch [--wait] <remote path>        # upload a remote file into the control-plane artifacts dir
+macbridge job <job-id> [--wait]               # inspect a job (wait until it finishes)
+macbridge cancel <job-id>                     # cancel a queued or running job
 ```
 
-In other words, the normal flow is still:
+`--wait` exits non-zero when the job fails, is cancelled, or times out, which makes it easy for AI clients and scripts to consume. Use `--timeout seconds` to override the 30-minute default (up to 24 hours).
 
-```text
-Mac starts server -> Mac opens /console -> Windows opens pairing URL -> Windows copies/runs agent command -> Mac controls Windows
-```
+## Remote macOS permissions (one-time manual approval)
 
-## Runtime Data
+macOS TCC privacy permissions cannot be granted silently over SSH or scripts. Do this once inside the remote Windows App desktop:
 
-When installed from npm, runtime data is stored outside the package so global
-installs remain writable:
+- **Screen Recording**: the first `macbridge screenshot` may trigger a prompt; click Allow, or enable it for the process running the agent (for example `bash` / `Terminal`) under System Settings → Privacy & Security → Screen Recording.
+- **Accessibility / Automation**: AppleScript driving `System Events`, clicks, or keystrokes will prompt; allow it, or enable it under System Settings → Privacy & Security → Accessibility / Automation.
+- Keep the remote Mac logged in and unlocked. `macbridge preflight --wait` reports the console user and GUI session check.
+- On the remote side, run `caffeinate -dimsu` or disable idle sleep so long jobs are not interrupted.
 
-- macOS/Linux: `~/.local/state/winbridge/`
-- Windows: `%LOCALAPPDATA%\winbridge\`
-- state and logs: `<data-dir>/state/state.json`
-- pairing token: `<data-dir>/state/pairing-token`
-- screenshots: `<data-dir>/state/screenshots/`
-- files served to Windows: `<data-dir>/artifacts/`
+## Runtime data
 
-Use `winbridge start --data-dir <path>` or `WINBRIDGE_DATA_DIR` to choose a
-different root. `WINBRIDGE_STATE_DIR` and `WINBRIDGE_ARTIFACTS_DIR` remain
-available for separate overrides.
+- Control Mac:
+  - State and logs: `~/.local/state/macbridge/state/state.json`
+  - Pairing token: `~/.local/state/macbridge/state/pairing-token`
+  - Screenshots: `~/.local/state/macbridge/state/screenshots/`
+  - Artifacts: `~/.local/state/macbridge/artifacts/`
+- Remote Mac:
+  - LaunchAgent agent script: `~/.local/share/macbridge/agent.sh`
+  - LaunchAgent plist: `~/Library/LaunchAgents/com.macbridge.agent.plist`
+  - Agent log: `~/Library/Logs/macbridge-agent.log`
+  - Agent identity: `~/.local/state/macbridge/agent-id`
 
-Drop an installer into `<data-dir>/artifacts/`, then use **Install Latest Artifact** from
-the web console or run:
+## Environment variables
+
+- `MACBRIDGE_PORT`: control-plane port, default `47833`
+- `MACBRIDGE_HOST`: listen address, default `0.0.0.0` (use `127.0.0.1` when only using a tunnel)
+- `MACBRIDGE_PUBLIC_URL`: control-plane URL printed for remote pairing (tunnel/reverse proxy)
+- `MACBRIDGE_DATA_DIR`: runtime data root
+- `MACBRIDGE_STATE_DIR`: custom state directory
+- `MACBRIDGE_ARTIFACTS_DIR`: custom artifacts directory
+- `MACBRIDGE_PAIRING_CODE`: fixed six-digit browser pairing code
+- `MACBRIDGE_AUTH_REQUIRED=1`: require token checks
+- `MACBRIDGE_AUTH=token`: alternative way to require token checks
+- `MACBRIDGE_PAIRING_TOKEN`: fixed internal token, also enables token checks
+- `MACBRIDGE_AUTH_DISABLED=1`: force token checks off
+
+Start options: `--port`, `--host`, `--public-url`, `--data-dir`, `--state-dir`, `--artifacts-dir`, `--code`, `--token`, `--auth <token|none>`.
+
+## Uninstall the remote agent
 
 ```bash
-winbridge install-artifact
+/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
+rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"
 ```
 
-## Environment Variables
+## Security model
 
-- `WINBRIDGE_PORT`: server port, default `47832`
-- `WINBRIDGE_HOST`: listen address, default `0.0.0.0`
-- `WINBRIDGE_DATA_DIR`: runtime data root
-- `WINBRIDGE_STATE_DIR`: custom state directory
-- `WINBRIDGE_ARTIFACTS_DIR`: custom artifact directory
-- `WINBRIDGE_SSH_KEY`: custom SSH private key path
-- `WINBRIDGE_PAIRING_CODE`: fixed six-digit browser pairing code
-- `WINBRIDGE_AUTH_REQUIRED=1`: require token checks for the web console, API, and Windows agent callbacks
-- `WINBRIDGE_AUTH=token`: alternative way to require token checks
-- `WINBRIDGE_PAIRING_TOKEN`: provide a fixed token and enable token checks
-- `WINBRIDGE_AUTH_DISABLED=1`: force token checks off, even if another auth variable is present
+The control plane enables token authentication and six-digit pairing by default. Binding `0.0.0.0` is for LAN pairing; for public remote Macs such as MacinCloud, use the SSH reverse tunnel and `--host 127.0.0.1`, and do not expose the control plane directly to the internet. The remote agent can execute any queued script with the current macOS user's permissions, so treat the pairing code, pairing URL, and token like an SSH private key.
 
-## Product Shape
+See [docs/security.md](docs/security.md) and [docs/protocol.md](docs/protocol.md).
 
-WinBridge AI is meant to become a general Mac-to-Windows AI operation layer. The
-core idea is broader than build automation: once a Windows machine is connected,
-the Mac-side AI should be able to do anything that the current Windows user,
-PowerShell/scripts, files, processes, installed tools, and screen feedback allow.
+## Status and direction
 
-Examples:
+This seed version works end to end: control plane plus polling agent, zsh/AppleScript jobs, screenshots, artifact fetching, preflight checks, cancellation, and timeouts. Still missing: TLS, per-agent permissions, human approval gates, secret redaction, and the MCP tool layer. The next layer is exposing the same control plane through MCP tools for Codex, Claude, Cursor, and other local agents.
 
-- execute Windows commands from AI tools;
-- inspect system state, environment variables, files, processes, and logs;
-- upload, download, create, edit, and delete files when permitted;
-- launch apps, installers, tests, scripts, and diagnostic tools;
-- capture screenshots so the AI can reason about visible Windows state;
-- install software or artifacts as one use case, not the whole product;
-- run build, QA, reproduction, repair, and operations templates;
-- eventually expose MCP tools for Codex, Claude, Cursor, and other agents.
-
-The boundary is the Windows permissions and automation surface available to the
-connected agent. WinBridge AI should not be described as a single-purpose build
-or installer tool; build and installation are just examples of operating
-Windows from the Mac.
-
-## Security Model
-
-WinBridge AI binds to `0.0.0.0` so Windows machines on the LAN can reach it.
-Authentication is enabled by default. Users pair with a six-digit code; the
-server exchanges it for an HttpOnly browser session while CLI, API, and Windows
-agent requests continue to use a generated strong token internally. Incorrect
-pairing attempts are rate-limited. To explicitly disable authentication on an
-isolated trusted network:
-
-```bash
-winbridge start --auth none
-```
-
-Treat the pairing code and pairing URL as sensitive. Run WinBridge AI only on
-trusted networks and stop the server when work is finished.
-
-Read [docs/security.md](docs/security.md) before exposing this beyond a trusted
-LAN.
-
-## Website
-
-The standalone product website lives in [website/](website/). It is currently a
-static site and can be opened directly:
-
-```bash
-open website/index.html
-```
+See [examples/macincloud-ios-release.md](examples/macincloud-ios-release.md) for the MacinCloud iOS release walkthrough.
