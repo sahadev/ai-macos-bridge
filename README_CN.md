@@ -60,28 +60,53 @@ macbridge run --wait "sw_vers; whoami"
 macbridge screenshot --wait
 ```
 
-### 远端 Mac 在 MacinCloud 等跨网络环境
+### 跨网络（SSH 反向隧道，一条命令）
 
-本机先建立 SSH 反向隧道（远端 22 端口已可用，用免密密钥或交互密码均可）：
+远端 Mac 不在同一局域网时（MacinCloud、云主机、家里另一台 Mac 等），直接用内置隧道：
 
 ```bash
-scripts/ssh-reverse-tunnel.sh user303039@TX088.macincloud.com
-# 等价于：
-ssh -N -R 47833:127.0.0.1:47833 user303039@TX088.macincloud.com
+macbridge start --tunnel user303039@TX088.macincloud.com --code 123456
 ```
 
-然后在远端 Mac 的 Windows App 桌面里，用 Safari 打开：
+它会：
+
+- 启动控制面并默认只监听 `127.0.0.1:47833`（不会暴露到局域网/公网）
+- 建立 SSH 反向隧道，把远端的 `127.0.0.1:47833` 转发回本机控制面
+- 断线后自动重连（`--tunnel-retry <秒>`，默认 5 秒，设为 0 关闭）
+- 在终端打印远端配对地址
+
+然后在远端 Mac（Windows App 桌面）的浏览器打开终端打印的地址：
 
 ```text
-http://127.0.0.1:47833/?code=<配对码>
+http://127.0.0.1:47833/?code=123456
 ```
 
-页面上的 Agent 命令会自动使用 `http://127.0.0.1:47833`，经隧道回连本机控制面。也可以先在远端终端里直接运行页面给出的命令完成配对与安装。
+页面上的 Agent 命令会自动使用 `http://127.0.0.1:47833`，经隧道回连本机。
+
+SSH 推荐先配置免密登录（`ssh-copy-id user@host`），也支持交互密码。常用隧道参数：
+
+```bash
+macbridge start --tunnel user@host \
+  --ssh-port 2222 \
+  --ssh-identity ~/.ssh/id_ed25519 \
+  --ssh-proxy 127.0.0.1:7890 \
+  --ssh-option ConnectTimeout=10
+```
+
+`--ssh-proxy` 支持 `host:port`、`http://host:port` 或 `socks5://host:port`。也可以分开运行：
+
+```bash
+macbridge start --host 127.0.0.1 --code 123456
+macbridge tunnel user@host --port 47833   # 另一个终端，只守护反向隧道
+```
+
+`macbridge status` 和 Web 控制台会显示当前是否启用了隧道目标。
 
 ## 常用 CLI
 
 ```bash
-macbridge start [options]                     # 启动控制面
+macbridge start [options]                     # 启动控制面（--tunnel 可同时建立反向隧道）
+macbridge tunnel <user@host> [options]        # 仅建立/守护 SSH 反向隧道
 macbridge status [--json]                     # 查看 Agent、任务、截图、产物、日志计数
 macbridge run [--wait] [--timeout 秒] <zsh>   # 在远端 zsh -l 里执行脚本
 macbridge applescript [--wait] <script>       # 在远端执行 AppleScript
@@ -96,10 +121,12 @@ macbridge cancel <任务 ID>                    # 取消排队或运行中的任
 
 ## 远端 macOS 权限（首次需要手动授权）
 
-macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远端 Windows App 桌面里操作一次：
+macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远端桌面里操作一次（需要远端管理员权限）：
 
-- **屏幕录制**：第一次 `macbridge screenshot` 时可能弹出授权提示，点允许；或到「系统设置 → 隐私与安全性 → 屏幕录制」里为运行 Agent 的程序（例如 `bash` / `Terminal`）打开开关。
+- LaunchAgent 安装脚本会尝试生成 `~/Applications/MacBridge Agent.app` 并用它承载 Agent，使授权列表里显示为一个稳定的应用。
+- **屏幕录制**：第一次 `macbridge screenshot` 时可能弹出授权提示，点允许；或到「系统设置 → 隐私与安全性 → 屏幕录制」里为 `MacBridge Agent` 打开开关。
 - **辅助功能 / 自动化**：使用 AppleScript 操作 `System Events`、点击或键入时会弹出提示，点允许；或到「系统设置 → 隐私与安全性 → 辅助功能 / 自动化」里授权。
+- 如果远端账号不是管理员（无法通过管理员密码授权），以上 GUI 行为不可用，请改用纯 CLI 工作流。
 - 保持远端 Mac 处于已登录且未锁屏的桌面会话；`macbridge preflight --wait` 会输出控制台用户和 GUI 会话检查结果。
 - 建议在远端执行 `caffeinate -dimsu` 或关闭自动休眠，避免长任务期间休眠。
 
@@ -112,6 +139,7 @@ macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远�
   - 产物：`~/.local/state/macbridge/artifacts/`
 - 远端 Mac：
   - LaunchAgent 安装路径：`~/.local/share/macbridge/agent.sh`
+  - LaunchAgent App：`~/Applications/MacBridge Agent.app`
   - LaunchAgent plist：`~/Library/LaunchAgents/com.macbridge.agent.plist`
   - 日志：`~/Library/Logs/macbridge-agent.log`
   - Agent 标识：`~/.local/state/macbridge/agent-id`
@@ -130,20 +158,20 @@ macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远�
 - `MACBRIDGE_PAIRING_TOKEN`：指定固定 token，并自动启用 token 校验
 - `MACBRIDGE_AUTH_DISABLED=1`：强制关闭 token 校验
 
-启动选项：`--port`、`--host`、`--public-url`、`--data-dir`、`--state-dir`、`--artifacts-dir`、`--code`、`--token`、`--auth <token|none>`。
+启动选项：`--port`、`--host`、`--public-url`、`--tunnel <user@host>`、`--ssh-port`、`--ssh-identity`、`--ssh-proxy`、`--ssh-option`、`--tunnel-retry`、`--data-dir`、`--state-dir`、`--artifacts-dir`、`--code`、`--token`、`--auth <token|none>`。
 
 ## 卸载远端 Agent
 
 ```bash
 /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"
+rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 ## 安全模型
 
-控制面默认启用 token 认证和 6 位配对码。默认监听 `0.0.0.0` 是为了局域网配对；跨公网（如 MacinCloud）时请使用 SSH 反向隧道并配合 `--host 127.0.0.1`，不要把控制面直接暴露在公网。远端 Agent 以当前 macOS 用户权限执行任意排队脚本，请像对待 SSH 私钥一样对待配对码、配对 URL 和 token。
+控制面默认启用 token 认证和 6 位配对码。默认监听 `0.0.0.0` 是为了局域网配对；跨公网（如 MacinCloud）请使用 `macbridge start --tunnel user@host`（自动默认只监听 `127.0.0.1`），不要把控制面直接暴露在公网。远端 Agent 以当前 macOS 用户权限执行任意排队脚本，请像对待 SSH 私钥一样对待配对码、配对 URL 和 token。
 
-详见 [docs/security.md](docs/security.md) 和 [docs/protocol.md](docs/protocol.md)。
+跨网络隧道参数与排查见 [docs/tunnel.md](docs/tunnel.md)；安全与协议见 [docs/security.md](docs/security.md)、[docs/protocol.md](docs/protocol.md)。
 
 ## 当前状态与后续方向
 

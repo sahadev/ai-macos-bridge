@@ -42,6 +42,7 @@ const tokenPath = path.join(stateDir, 'pairing-token')
 const port = normalizePort(process.env.MACBRIDGE_PORT)
 const host = String(process.env.MACBRIDGE_HOST || '0.0.0.0').trim() || '0.0.0.0'
 const publicBaseUrl = String(process.env.MACBRIDGE_PUBLIC_URL || '').trim().replace(/\/+$/, '')
+const tunnelTarget = String(process.env.MACBRIDGE_TUNNEL_TARGET || '').trim()
 const tokenAuthRequired = shouldRequireTokenAuth(process.env)
 const sessionCookieName = 'macbridge_session'
 const pairingAttemptLimit = 5
@@ -378,13 +379,99 @@ set -euo pipefail
 AGENT_URL=${shellQuote(agentUrl)}
 AGENT_DIR="$HOME/.local/share/macbridge"
 AGENT_SCRIPT="$AGENT_DIR/agent.sh"
+APP="$HOME/Applications/MacBridge Agent.app"
+APP_BIN="$APP/Contents/MacOS/MacBridgeAgent"
+LAUNCHER_SRC="$AGENT_DIR/launcher.swift"
 PLIST="$HOME/Library/LaunchAgents/com.macbridge.agent.plist"
 LOG_PATH="$HOME/Library/Logs/macbridge-agent.log"
 LABEL="com.macbridge.agent"
 UID_NUM="$(id -u)"
-mkdir -p "$AGENT_DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+mkdir -p "$AGENT_DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs" "$HOME/Applications"
 /usr/bin/curl --fail --silent --show-error "$AGENT_URL" -o "$AGENT_SCRIPT"
 /bin/chmod 700 "$AGENT_SCRIPT"
+USE_APP=0
+SWIFTC="$(/usr/bin/xcrun --find swiftc 2>/dev/null || true)"
+if [ -n "$SWIFTC" ] && [ -x "$SWIFTC" ]; then
+  mkdir -p "$APP/Contents/MacOS"
+  cat > "$APP/Contents/Info.plist" <<'INFO_EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>MacBridge Agent</string>
+  <key>CFBundleDisplayName</key>
+  <string>MacBridge Agent</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.macbridge.agent</string>
+  <key>CFBundleExecutable</key>
+  <string>MacBridgeAgent</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>MacBridge Agent 使用 AppleScript 自动化远端 macOS 应用。</string>
+</dict>
+</plist>
+INFO_EOF
+  cat > "$LAUNCHER_SRC" <<'SWIFT_EOF'
+import Foundation
+import CoreGraphics
+import ApplicationServices
+
+if CommandLine.arguments.contains("--request-permissions") {
+    _ = CGRequestScreenCaptureAccess()
+    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+    exit(0)
+}
+
+let home = FileManager.default.homeDirectoryForCurrentUser
+let scriptPath = home.appendingPathComponent(".local/share/macbridge/agent.sh").path
+let process = Process()
+process.executableURL = URL(fileURLWithPath: "/bin/bash")
+process.arguments = [scriptPath]
+
+func terminateAgent() {
+    if process.isRunning { process.terminate() }
+}
+let signalQueue = DispatchQueue(label: "com.macbridge.agent.signals")
+var signalSources: [DispatchSourceSignal] = []
+for sig in [SIGTERM, SIGINT] {
+    signal(sig, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: sig, queue: signalQueue)
+    source.setEventHandler { terminateAgent() }
+    source.resume()
+    signalSources.append(source)
+}
+
+do {
+    try process.run()
+    process.waitUntilExit()
+    exit(process.terminationStatus)
+} catch {
+    FileHandle.standardError.write(Data(("MacBridge Agent launcher error: " + String(describing: error) + "\\n").utf8))
+    exit(1)
+}
+SWIFT_EOF
+  SDK_PATH="$(/usr/bin/xcrun --show-sdk-path 2>/dev/null || true)"
+  if "$SWIFTC" -O -swift-version 5 -sdk "$SDK_PATH" -o "$APP_BIN" "$LAUNCHER_SRC" 2>"$AGENT_DIR/swiftc.log"; then
+    /usr/bin/codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+    USE_APP=1
+  else
+    echo "提示：编译 MacBridge Agent.app 失败，退回脚本模式；详情：$AGENT_DIR/swiftc.log" >&2
+  fi
+fi
+if [ "$USE_APP" = "1" ]; then
+  PROGRAM_ARGS="<string>$APP_BIN</string>"
+  PERMISSION_TARGET="$APP"
+else
+  PROGRAM_ARGS="<string>/bin/bash</string><string>$AGENT_SCRIPT</string>"
+  PERMISSION_TARGET="/bin/bash"
+fi
 cat > "$PLIST" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -394,8 +481,7 @@ cat > "$PLIST" <<PLIST_EOF
   <string>$LABEL</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string>
-    <string>$AGENT_SCRIPT</string>
+    $PROGRAM_ARGS
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -420,8 +506,9 @@ PLIST_EOF
 /bin/launchctl enable "gui/$UID_NUM/$LABEL" >/dev/null 2>&1 || true
 /bin/launchctl kickstart -k "gui/$UID_NUM/$LABEL" >/dev/null 2>&1 || true
 echo "MacBridge Agent 已安装为 LaunchAgent 并启动。"
+echo "权限授权对象：$PERMISSION_TARGET"
 echo "日志：$LOG_PATH"
-echo "卸载：/bin/launchctl bootout gui/$UID_NUM/$LABEL 2>/dev/null; rm -f \\"$PLIST\\" \\"$AGENT_SCRIPT\\""
+echo "卸载：/bin/launchctl bootout gui/$UID_NUM/$LABEL 2>/dev/null; rm -rf \"$APP\" \"$AGENT_DIR\" \"$PLIST\""
 `
 }
 
@@ -445,6 +532,15 @@ function renderPage(req) {
   const base = requestBaseUrl(req)
   const tempCommand = agentCommand(base, pairingToken)
   const persistCommand = installAgentCommand(base, pairingToken)
+  const tunnelDetails = tunnelTarget
+    ? `<p>当前通过 SSH 反向隧道连接到控制面目标 <code>${htmlEscape(tunnelTarget)}</code>。远端浏览器的 <code>127.0.0.1:${port}</code> 已转发到控制电脑上的 MacBridge AI。</p>`
+    : `<p>在控制电脑上执行以下任一命令，把本机控制面端口反向转发到远端 Mac 的 127.0.0.1：</p>
+      <pre>macbridge start --tunnel user@remote-host
+# 或使用已启动的控制面：
+macbridge tunnel user@remote-host
+# 等价于：
+ssh -N -R ${port}:127.0.0.1:${port} user@remote-host</pre>
+      <p>保持这条 SSH 连接打开，然后在远端 Mac 的浏览器打开 <code>http://127.0.0.1:${port}/?code=${htmlEscape(pairingCode || '')}</code>。页面上的 Agent 命令会自动使用同一个可达地址。</p>`
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -499,14 +595,12 @@ function renderPage(req) {
       <p>安装后 Agent 会在当前用户的 Aqua 图形会话里运行并开机自启，适合截图、AppleScript 和 GUI 自动化。</p>
       <pre id="persistCommand">${htmlEscape(persistCommand)}</pre>
       <button class="primary copy-main" onclick="copyText('persistCommand', this)">复制安装命令</button>
-      <p class="muted">卸载：<code>/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2&gt;/dev/null; rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"</code></p>
+      <p class="muted">卸载：<code>/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2&gt;/dev/null; rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"</code></p>
     </section>
 
-    <details>
+    <details ${tunnelTarget ? 'open' : ''}>
       <summary>远端 Mac 不在同一局域网？用 SSH 反向隧道</summary>
-      <p>在控制电脑上执行以下命令，把本机控制面端口反向转发到远端 Mac 的 127.0.0.1：</p>
-      <pre>ssh -N -R ${port}:127.0.0.1:${port} user@remote-host</pre>
-      <p>保持这条 SSH 连接打开，然后在远端 Mac 的浏览器打开 <code>http://127.0.0.1:${port}/?code=${htmlEscape(pairingCode || '')}</code>。页面上的 Agent 命令会自动使用同一个可达地址。</p>
+      ${tunnelDetails}
     </details>
 
     <details>
@@ -597,6 +691,7 @@ function renderConsolePage() {
       <div>
         <p class="muted">Mac 控制台</p>
         <h1>操作已连接的 macOS。</h1>
+        ${tunnelTarget ? `<p class="muted">SSH 反向隧道：${htmlEscape(tunnelTarget)}</p>` : ''}
       </div>
       <div class="pairing-code">
         <span class="muted">macOS 配对码</span>
@@ -1065,7 +1160,10 @@ function agentPreflightScript() {
     'df -h "$HOME" | tail -1',
     'echo',
     'echo "== 界面会话 =="',
-    'if [ "$(stat -f%Su /dev/console)" = "$(whoami)" ]; then echo "当前用户拥有控制台 GUI 会话。"; else echo "警告：控制台用户不是当前用户，GUI 操作可能不可用。"; fi',
+    "console_user=$(who | awk '$2 == \"console\" { print $1; exit }')",
+    'if [ -z "$console_user" ]; then console_user="$(stat -f%Su /dev/console)"; fi',
+    'echo "GUI 控制台用户：${console_user:-未知}"',
+    'if launchctl print "gui/$(id -u)" >/dev/null 2>&1; then echo "当前用户的 GUI 域 gui/$(id -u) 可用。"; else echo "警告：当前用户没有可用的 GUI 域，GUI 操作可能不可用。"; fi',
   ].join('\n')
 }
 
@@ -1147,6 +1245,7 @@ const server = createServer(async (req, res) => {
         logs: state.logs,
         artifacts: artifacts(),
         screenshots: screenshots(),
+        tunnel: { configured: Boolean(tunnelTarget), target: tunnelTarget || null },
       })
     }
 
@@ -1327,22 +1426,26 @@ server.listen(port, host, () => {
   console.log(`产物目录：${artifactsDir}`)
   console.log(`认证：${tokenAuthRequired ? '已启用 6 位配对码' : '已通过显式配置关闭'}`)
   if (tokenAuthRequired) console.log(`配对码：${pairingCode}`)
+  if (tunnelTarget) console.log(`SSH 反向隧道：${tunnelTarget}`)
   console.log('')
   console.log('在控制电脑上打开控制台：')
   console.log(`  ${publicConsoleUrl()}`)
   console.log('')
-  console.log('在远端 macOS 上打开以下任一配对地址：')
+  console.log('在远端 macOS 上打开以下配对地址：')
   if (publicBaseUrl) {
-    console.log(`  ${addPairingCodeToUrl(`${publicBaseUrl}/`)}`)
-  } else {
-    console.log(`  ${addPairingCodeToUrl(`${publicUrl('127.0.0.1')}/`)}  （本机或经 SSH 反向隧道）`)
+    console.log(`  ${addPairingCodeToUrl(`${publicBaseUrl}/`)}  （--public-url）`)
+  }
+  if (tunnelTarget) {
+    console.log(`  ${addPairingCodeToUrl(`${publicUrl('127.0.0.1')}/`)}  （经 SSH 反向隧道 ${tunnelTarget}）`)
+  } else if (!publicBaseUrl) {
+    console.log(`  ${addPairingCodeToUrl(`${publicUrl('127.0.0.1')}/`)}  （本机）`)
     for (const address of lanAddresses()) {
       console.log(`  ${publicPairingUrl(address)}`)
     }
   }
   console.log('')
-  if (!publicBaseUrl) {
-    console.log(`跨网络（例如 MacinCloud）可先执行：ssh -N -R ${port}:127.0.0.1:${port} user@remote-host`)
+  if (!tunnelTarget) {
+    console.log(`跨网络（例如 MacinCloud）：macbridge start --tunnel user@remote-host`)
   }
   console.log('控制 macOS 期间请保持此进程运行。')
 })

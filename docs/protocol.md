@@ -6,7 +6,7 @@ MacBridge AI uses a Mac-hosted HTTP polling protocol. The control plane runs on 
 
 1. The control computer starts `macbridge start` (or `server.mjs` in a checkout).
 2. MacBridge prints a six-digit pairing code, the local console URL, and pairing URLs.
-3. The remote macOS machine opens the pairing URL in a browser. For cross-network machines such as MacinCloud, forward the control port over SSH first (`ssh -N -R 47833:127.0.0.1:47833 user@host`) and open `http://127.0.0.1:47833/?code=<code>`.
+3. The remote macOS machine opens the pairing URL in a browser. For cross-network machines such as MacinCloud, use `macbridge start --tunnel user@host` (which starts the control plane on `127.0.0.1` and supervises `ssh -N -R 47833:127.0.0.1:47833 user@host`) and open `http://127.0.0.1:47833/?code=<code>`. The token/pairing protocol is unchanged; the tunnel only forwards the remote loopback port to the local control plane.
 4. The pairing page generates either a foreground agent command or a LaunchAgent install command. Both embed the internal token and the control-plane URL reachable from that browser.
 5. The agent posts registration data to `/api/agent/register` and keeps the agent in `<data-dir>/state/state.json`.
 

@@ -1,6 +1,6 @@
 {
   "name": "ai-macos-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "A local-first bridge for operating macOS machines from Mac-side AI tools.",
   "bin": {
@@ -24,7 +24,7 @@
     "status": "node bin/macbridge.mjs status",
     "run": "node bin/macbridge.mjs run",
     "screenshot": "node bin/macbridge.mjs screenshot",
-    "check": "node --check server.mjs && node --check bin/macbridge.mjs && node --check lib/auth.mjs",
+    "check": "node --check server.mjs && node --check bin/macbridge.mjs && node --check lib/auth.mjs && node --check lib/tunnel.mjs",
     "test": "node --test",
     "prepublishOnly": "npm test && npm run check"
   },

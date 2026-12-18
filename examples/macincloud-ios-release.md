@@ -2,34 +2,23 @@
 
 以 `TX088.macincloud.com`（用户 `user303039`）为例，用本机 Mac 上的 AI 控制远端 Mac 完成 iOS 包发布相关操作。
 
-## 1. 本机启动控制面
+## 1. 本机一条命令启动控制面 + 反向隧道
 
 ```bash
 npm install -g ai-macos-bridge
-macbridge start --host 127.0.0.1 --code 123456
-```
-
-记下终端打印的 6 位配对码。控制面只监听本机回环地址，后续通过 SSH 反向隧道访问。
-
-## 2. 建立 SSH 反向隧道
-
-如果还没有免密登录，先配置一次：
-
-```bash
 ssh-keygen -t ed25519
-ssh-copy-id user303039@TX088.macincloud.com
+ssh-copy-id user303039@TX088.macincloud.com   # 首次配置免密
+macbridge start --tunnel user303039@TX088.macincloud.com --code 123456
 ```
 
-然后保持隧道进程运行：
+控制面默认只监听 `127.0.0.1:47833`，CLI 会同时守护 SSH 反向隧道并断线重连；终端会打印远端配对地址。
+
+等价的手动方式：
 
 ```bash
-scripts/ssh-reverse-tunnel.sh user303039@TX088.macincloud.com
-```
-
-它等价于：
-
-```bash
-ssh -N -R 47833:127.0.0.1:47833 user303039@TX088.macincloud.com
+macbridge start --host 127.0.0.1 --code 123456
+# 另一个终端：
+macbridge tunnel user303039@TX088.macincloud.com
 ```
 
 ## 3. 在远端安装 Agent
@@ -92,7 +81,7 @@ macbridge job <任务 ID> --wait
 macbridge cancel <任务 ID>   # 取消任务
 # 远端卸载 Agent：
 # /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-# rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"
+# rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 发布结束后停止本机 `macbridge start` 和反向隧道进程。不要把配对码、配对 URL、token 或 App Store Connect 私钥贴进聊天记录。

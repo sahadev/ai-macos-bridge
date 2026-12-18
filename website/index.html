@@ -30,7 +30,7 @@
         <p class="eyebrow" data-i18n="hero.eyebrow">Mac 控制面。macOS 操作层。</p>
         <h1 data-i18n="hero.title">用 Mac 侧 AI 操作 macOS。</h1>
         <p class="lede" data-i18n="hero.lede">
-          MacBridge AI 让 Mac 上的 Agent 获得一个真实可用的 macOS 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 macOS 会话能够自动化的任何工作流。
+          MacBridge AI 让 Mac 上的 Agent 通过局域网或 SSH 反向隧道跨网络获得一个真实可用的 macOS 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 macOS 会话能够自动化的任何工作流。
         </p>
         <div class="hero-actions">
           <code>npm i -g ai-macos-bridge</code>
@@ -77,9 +77,12 @@ Transporter 已激活……</pre>
         <article class="quick-card">
           <span>01</span>
           <h3 data-i18n="quick.step1Title">在 Mac 上启动 MacBridge AI</h3>
-          <p data-i18n="quick.step1Body">在 Mac 上启动本地服务。终端会打印 Mac 控制台 URL，以及 macOS 可以打开的局域网 URL。</p>
+          <p data-i18n="quick.step1Body">在 Mac 上启动本地服务；跨网络时加 <code>--tunnel user@remote-host</code> 一条命令同时拉起控制面与 SSH 反向隧道。</p>
           <pre data-i18n="quick.step1Code">npm install -g ai-macos-bridge
 macbridge start
+
+# 跨网络：控制面 + SSH 反向隧道（自动重连）
+macbridge start --tunnel user@remote-host --code 123456
 
 # Mac 控制台：
 http://127.0.0.1:47833/console?code=123456

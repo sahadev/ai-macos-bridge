@@ -6,7 +6,7 @@ const messages = {
     'hero.eyebrow': 'Mac control plane. macOS operation layer.',
     'hero.title': 'Operate macOS from your Mac-side AI.',
     'hero.lede':
-      'MacBridge AI gives agents on your Mac a real execution surface on macOS: commands, scripts, files, processes, screenshots, logs, installers, diagnostics, and any workflow the connected macOS session can automate.',
+      'MacBridge AI gives agents on your Mac a real execution surface on macOS over LAN or a cross-network SSH reverse tunnel: commands, scripts, files, processes, screenshots, logs, installers, diagnostics, and any workflow the connected macOS session can automate.',
     'hero.setupLink': 'Read setup',
     'console.agentLabel': 'paired agent',
     'console.lastSeenLabel': 'last seen',
@@ -16,7 +16,7 @@ const messages = {
     'quick.title': 'The actual pairing flow is browser first, command second.',
     'quick.step1Title': 'Start MacBridge AI on Mac',
     'quick.step1Body':
-      'Run the local server on your Mac. The terminal prints the Mac console URL and LAN URLs that macOS can open.',
+      'Run the local server on your Mac. For remote machines on another network, add --tunnel user@remote-host to start the control plane and a self-healing SSH reverse tunnel in one command.',
     'quick.step2Title': 'Open the control URL on the remote macOS',
     'quick.step2Body':
       'Open the pairing URL on the remote macOS (use an SSH reverse tunnel across networks), enter the six-digit code, then copy the generated agent command into Terminal or install it as a LaunchAgent.',
@@ -28,7 +28,7 @@ const messages = {
     'quick.note':
       'Pair with a six-digit code. Strong credentials stay internal to the browser session, CLI, API, and macOS agent.',
     'preview.terminal': '$ macbridge run "sw_vers; whoami"\nqueued job 20260613-ops-01\n\n$ macbridge screenshot\ncaptured macbridge-screenshot-20260613.png\n\n$ macbridge run "open -a Transporter"\nactivated Transporter...',
-    'quick.step1Code': 'npm install -g ai-macos-bridge\nmacbridge start\n\n# Mac control console:\nhttp://127.0.0.1:47833/console?code=123456\n\n# macOS pairing URL:\nhttp://192.168.0.110:47833/?code=123456',
+    'quick.step1Code': 'npm install -g ai-macos-bridge\nmacbridge start\n\n# Cross-network: control plane + SSH reverse tunnel\nmacbridge start --tunnel user@remote-host --code 123456\n\n# Mac control console:\nhttp://127.0.0.1:47833/console?code=123456\n\n# macOS pairing URL:\nhttp://192.168.0.110:47833/?code=123456',
     'quick.step3Code': 'macbridge status\nmacbridge run "hostname; whoami"\nmacbridge screenshot',
     'how.eyebrow': 'How it works',
     'how.title': 'One bridge, two machines, a full macOS operation surface.',
@@ -64,7 +64,7 @@ const messages = {
     'hero.eyebrow': 'Mac 控制面。macOS 操作层。',
     'hero.title': '用 Mac 侧 AI 操作 macOS。',
     'hero.lede':
-      'MacBridge AI 让 Mac 上的 Agent 获得一个真实可用的 macOS 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 macOS 会话能够自动化的任何工作流。',
+      'MacBridge AI 让 Mac 上的 Agent 通过局域网或 SSH 反向隧道跨网络获得一个真实可用的 macOS 执行面：命令、脚本、文件、进程、截图、日志、安装器、诊断工具，以及连接后的 macOS 会话能够自动化的任何工作流。',
     'hero.setupLink': '查看中文文档',
     'console.agentLabel': '已连接 Agent',
     'console.lastSeenLabel': '最近在线',
@@ -73,7 +73,7 @@ const messages = {
     'quick.eyebrow': '快速开始',
     'quick.title': '实际配对流程是先用浏览器打开页面，再复制命令运行 Agent。',
     'quick.step1Title': '在 Mac 上启动 MacBridge AI',
-    'quick.step1Body': '在 Mac 上启动本地服务。终端会打印 Mac 控制台 URL，以及 macOS 可以打开的局域网 URL。',
+    'quick.step1Body': '在 Mac 上启动本地服务；跨网络时加 --tunnel user@remote-host，一条命令同时拉起控制面与 SSH 反向隧道。',
     'quick.step2Title': '在远端 macOS 打开控制面 URL',
     'quick.step2Body': '用远端 macOS 浏览器打开配对 URL（跨网络先走 SSH 反向隧道），输入 6 位配对码，再复制 Agent 命令到终端运行或安装为 LaunchAgent。',
     'quick.agentStatus': '准备连接当前 macOS 会话',
@@ -82,7 +82,7 @@ const messages = {
     'quick.step3Body': '保持 Agent 运行。回到控制电脑后，用 /console 或 CLI 查看 Agent、截图、产物、任务和命令输出。',
     'quick.note': '用户只输入 6 位配对码；浏览器会话、CLI、API 和 macOS Agent 仍由内部高强度凭据保护。',
     'preview.terminal': '$ macbridge run "sw_vers; whoami"\n任务已加入队列 20260613-ops-01\n\n$ macbridge screenshot\n已捕获 macbridge-screenshot-20260613.png\n\n$ macbridge run "open -a Transporter"\nTransporter 已激活……',
-    'quick.step1Code': 'npm install -g ai-macos-bridge\nmacbridge start\n\n# Mac 控制台：\nhttp://127.0.0.1:47833/console?code=123456\n\n# macOS 配对地址：\nhttp://192.168.0.110:47833/?code=123456',
+    'quick.step1Code': 'npm install -g ai-macos-bridge\nmacbridge start\n\n# 跨网络：控制面 + SSH 反向隧道\nmacbridge start --tunnel user@remote-host --code 123456\n\n# Mac 控制台：\nhttp://127.0.0.1:47833/console?code=123456\n\n# macOS 配对地址：\nhttp://192.168.0.110:47833/?code=123456',
     'quick.step3Code': 'macbridge status\nmacbridge run "hostname; whoami"\nmacbridge screenshot',
     'how.eyebrow': '工作方式',
     'how.title': '一个桥接工具，两台机器，一个完整的 macOS 操作面。',

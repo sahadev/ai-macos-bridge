@@ -60,28 +60,53 @@ macbridge run --wait "sw_vers; whoami"
 macbridge screenshot --wait
 ```
 
-### Remote Mac on MacinCloud or another network
+### Across networks (SSH reverse tunnel, one command)
 
-First open an SSH reverse tunnel from the local Mac (the remote SSH port 22 is reachable; key-based or interactive password auth both work):
+When the remote Mac is not on the same LAN (MacinCloud, cloud Macs, another Mac at home), use the built-in tunnel:
 
 ```bash
-scripts/ssh-reverse-tunnel.sh user303039@TX088.macincloud.com
-# equivalent to:
-ssh -N -R 47833:127.0.0.1:47833 user303039@TX088.macincloud.com
+macbridge start --tunnel user303039@TX088.macincloud.com --code 123456
 ```
 
-Then, inside the Windows App desktop session on the remote Mac, open Safari at:
+It will:
+
+- start the control plane bound to `127.0.0.1:47833` only (never exposed to LAN or the internet)
+- create an SSH reverse tunnel mapping the remote `127.0.0.1:47833` back to the local control plane
+- auto-reconnect when the tunnel drops (`--tunnel-retry <seconds>`, default 5, set 0 to disable)
+- print the remote pairing URL
+
+Then open the printed URL in a browser on the remote Mac (Windows App desktop):
 
 ```text
-http://127.0.0.1:47833/?code=<pairing code>
+http://127.0.0.1:47833/?code=123456
 ```
 
-Generated agent commands automatically use `http://127.0.0.1:47833` and connect back to the local control plane through the tunnel. You can also run the page's command directly in the remote terminal.
+Generated agent commands automatically use `http://127.0.0.1:47833` and connect back through the tunnel.
+
+Key-based SSH is recommended (`ssh-copy-id user@host`), and interactive password auth is also supported. Tunnel options:
+
+```bash
+macbridge start --tunnel user@host \
+  --ssh-port 2222 \
+  --ssh-identity ~/.ssh/id_ed25519 \
+  --ssh-proxy 127.0.0.1:7890 \
+  --ssh-option ConnectTimeout=10
+```
+
+`--ssh-proxy` accepts `host:port`, `http://host:port`, or `socks5://host:port`. You can also keep the tunnel separate:
+
+```bash
+macbridge start --host 127.0.0.1 --code 123456
+macbridge tunnel user@host --port 47833   # another terminal; supervises the tunnel
+```
+
+`macbridge status` and the web console show whether a tunnel target is configured.
 
 ## CLI
 
 ```bash
-macbridge start [options]                     # start the control plane
+macbridge start [options]                     # start the control plane (--tunnel adds reverse tunnel)
+macbridge tunnel <user@host> [options]        # supervise only an SSH reverse tunnel
 macbridge status [--json]                     # counts for agents, jobs, screenshots, artifacts, logs
 macbridge run [--wait] [--timeout sec] <zsh>  # run a zsh script with zsh -l on the remote Mac
 macbridge applescript [--wait] <script>       # run AppleScript on the remote Mac
@@ -98,8 +123,10 @@ macbridge cancel <job-id>                     # cancel a queued or running job
 
 macOS TCC privacy permissions cannot be granted silently over SSH or scripts. Do this once inside the remote Windows App desktop:
 
-- **Screen Recording**: the first `macbridge screenshot` may trigger a prompt; click Allow, or enable it for the process running the agent (for example `bash` / `Terminal`) under System Settings → Privacy & Security → Screen Recording.
+- The LaunchAgent installer tries to build `~/Applications/MacBridge Agent.app` and run the agent from it, so macOS shows one stable app for permissions.
+- **Screen Recording**: the first `macbridge screenshot` may trigger a prompt; click Allow, or enable `MacBridge Agent` under System Settings → Privacy & Security → Screen Recording.
 - **Accessibility / Automation**: AppleScript driving `System Events`, clicks, or keystrokes will prompt; allow it, or enable it under System Settings → Privacy & Security → Accessibility / Automation.
+- If the remote account is not an administrator (no admin password to approve TCC changes), GUI capture/automation is unavailable; use the pure CLI workflow instead.
 - Keep the remote Mac logged in and unlocked. `macbridge preflight --wait` reports the console user and GUI session check.
 - On the remote side, run `caffeinate -dimsu` or disable idle sleep so long jobs are not interrupted.
 
@@ -112,6 +139,7 @@ macOS TCC privacy permissions cannot be granted silently over SSH or scripts. Do
   - Artifacts: `~/.local/state/macbridge/artifacts/`
 - Remote Mac:
   - LaunchAgent agent script: `~/.local/share/macbridge/agent.sh`
+  - LaunchAgent app: `~/Applications/MacBridge Agent.app`
   - LaunchAgent plist: `~/Library/LaunchAgents/com.macbridge.agent.plist`
   - Agent log: `~/Library/Logs/macbridge-agent.log`
   - Agent identity: `~/.local/state/macbridge/agent-id`
@@ -130,20 +158,20 @@ macOS TCC privacy permissions cannot be granted silently over SSH or scripts. Do
 - `MACBRIDGE_PAIRING_TOKEN`: fixed internal token, also enables token checks
 - `MACBRIDGE_AUTH_DISABLED=1`: force token checks off
 
-Start options: `--port`, `--host`, `--public-url`, `--data-dir`, `--state-dir`, `--artifacts-dir`, `--code`, `--token`, `--auth <token|none>`.
+Start options: `--port`, `--host`, `--public-url`, `--tunnel <user@host>`, `--ssh-port`, `--ssh-identity`, `--ssh-proxy`, `--ssh-option`, `--tunnel-retry`, `--data-dir`, `--state-dir`, `--artifacts-dir`, `--code`, `--token`, `--auth <token|none>`.
 
 ## Uninstall the remote agent
 
 ```bash
 /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-rm -f "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge/agent.sh"
+rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 ## Security model
 
-The control plane enables token authentication and six-digit pairing by default. Binding `0.0.0.0` is for LAN pairing; for public remote Macs such as MacinCloud, use the SSH reverse tunnel and `--host 127.0.0.1`, and do not expose the control plane directly to the internet. The remote agent can execute any queued script with the current macOS user's permissions, so treat the pairing code, pairing URL, and token like an SSH private key.
+The control plane enables token authentication and six-digit pairing by default. Binding `0.0.0.0` is for LAN pairing; for remote Macs across networks such as MacinCloud, use `macbridge start --tunnel user@host` (which defaults to binding `127.0.0.1` only) and do not expose the control plane directly to the internet. The remote agent can execute any queued script with the current macOS user's permissions, so treat the pairing code, pairing URL, and token like an SSH private key.
 
-See [docs/security.md](docs/security.md) and [docs/protocol.md](docs/protocol.md).
+See [docs/tunnel.md](docs/tunnel.md) for tunnel options and troubleshooting, and [docs/security.md](docs/security.md) / [docs/protocol.md](docs/protocol.md) for security and protocol details.
 
 ## Status and direction
 
