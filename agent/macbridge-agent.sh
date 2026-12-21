@@ -8,7 +8,7 @@ TOKEN='__TOKEN__'
 
 POLL_SECONDS="${MACBRIDGE_AGENT_POLL_SECONDS:-2}"
 PROGRESS_SECONDS=3
-STATE_DIR="${MACBRIDGE_AGENT_STATE_DIR:-$HOME/.local/state/macbridge}"
+STATE_DIR="${MACBRIDGE_AGENT_STATE_DIR:-$HOME/Library/Application Support/MacBridge/state}"
 AGENT_ID_FILE="$STATE_DIR/agent-id"
 WORK_DIR="${TMPDIR:-/tmp}/macbridge-agent-$(id -u)"
 mkdir -p "$STATE_DIR" "$WORK_DIR"

@@ -377,7 +377,7 @@ function installAgentScript(baseUrl, token) {
   return `#!/bin/bash
 set -euo pipefail
 AGENT_URL=${shellQuote(agentUrl)}
-AGENT_DIR="$HOME/.local/share/macbridge"
+AGENT_DIR="$HOME/Library/Application Support/MacBridge"
 AGENT_SCRIPT="$AGENT_DIR/agent.sh"
 APP="$HOME/Applications/MacBridge Agent.app"
 APP_BIN="$APP/Contents/MacOS/MacBridgeAgent"
@@ -430,7 +430,7 @@ if CommandLine.arguments.contains("--request-permissions") {
 }
 
 let home = FileManager.default.homeDirectoryForCurrentUser
-let scriptPath = home.appendingPathComponent(".local/share/macbridge/agent.sh").path
+let scriptPath = home.appendingPathComponent("Library/Application Support/MacBridge/agent.sh").path
 let process = Process()
 process.executableURL = URL(fileURLWithPath: "/bin/bash")
 process.arguments = [scriptPath]
@@ -595,7 +595,7 @@ ssh -N -R ${port}:127.0.0.1:${port} user@remote-host</pre>
       <p>安装后 Agent 会在当前用户的 Aqua 图形会话里运行并开机自启，适合截图、AppleScript 和 GUI 自动化。</p>
       <pre id="persistCommand">${htmlEscape(persistCommand)}</pre>
       <button class="primary copy-main" onclick="copyText('persistCommand', this)">复制安装命令</button>
-      <p class="muted">卸载：<code>/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2&gt;/dev/null; rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"</code></p>
+      <p class="muted">卸载：<code>/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2&gt;/dev/null; rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/Library/Application Support/MacBridge" "$HOME/Applications/MacBridge Agent.app"</code></p>
     </section>
 
     <details ${tunnelTarget ? 'open' : ''}>

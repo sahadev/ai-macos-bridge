@@ -81,7 +81,7 @@ macbridge job <任务 ID> --wait
 macbridge cancel <任务 ID>   # 取消任务
 # 远端卸载 Agent：
 # /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-# rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
+# rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/Library/Application Support/MacBridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 发布结束后停止本机 `macbridge start` 和反向隧道进程。不要把配对码、配对 URL、token 或 App Store Connect 私钥贴进聊天记录。

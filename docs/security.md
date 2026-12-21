@@ -12,14 +12,14 @@ MacBridge AI is a local-first control bridge. The control Mac runs the control p
 - Web console, API routes, file routes, and agent callbacks require the token.
 - The token is embedded into generated agent commands and scripts.
 - Runtime state, logs, screenshots, and artifacts stay under the user data directory (`~/.local/state/macbridge` on macOS/Linux).
-- The remote LaunchAgent keeps the generated agent script at `~/.local/share/macbridge/agent.sh` with mode `700` (run through `~/Applications/MacBridge Agent.app` when available so macOS TCC shows one stable app); the script contains the token.
+- The remote LaunchAgent keeps the generated agent script at `~/Library/Application Support/MacBridge/agent.sh` with mode `700` (run through `~/Applications/MacBridge Agent.app` when available so macOS TCC shows one stable app); the script contains the token.
 
 ## Operator Rules
 
 - Use MacBridge AI only on networks you trust, or keep the control plane on `127.0.0.1` and reach it through an SSH reverse tunnel (`macbridge start --tunnel user@host`, recommended for MacinCloud and other public remote Macs). See [tunnel.md](tunnel.md).
 - Do not paste the pairing code, pairing URL, agent command, or token into chats, tickets, logs, or public documents.
 - Stop the server when the remote session is complete.
-- On the remote Mac, uninstall the LaunchAgent when finished: `/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null; rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"`.
+- On the remote Mac, uninstall the LaunchAgent when finished: `/bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null; rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/Library/Application Support/MacBridge" "$HOME/Applications/MacBridge Agent.app"`.
 - Delete `<data-dir>/state/pairing-token` to rotate the local token, then reinstall or restart the remote agent.
 - macOS TCC permissions (Screen Recording, Accessibility, Automation) are powerful. Grant them only to the agent/shell you intend to use and revoke them when done.
 

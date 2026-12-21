@@ -138,11 +138,11 @@ macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远�
   - 截图：`~/.local/state/macbridge/state/screenshots/`
   - 产物：`~/.local/state/macbridge/artifacts/`
 - 远端 Mac：
-  - LaunchAgent 安装路径：`~/.local/share/macbridge/agent.sh`
+  - LaunchAgent 安装路径：`~/Library/Application Support/MacBridge/agent.sh`
   - LaunchAgent App：`~/Applications/MacBridge Agent.app`
   - LaunchAgent plist：`~/Library/LaunchAgents/com.macbridge.agent.plist`
   - 日志：`~/Library/Logs/macbridge-agent.log`
-  - Agent 标识：`~/.local/state/macbridge/agent-id`
+  - Agent 标识：`~/Library/Application Support/MacBridge/state/agent-id`
 
 ## 环境变量
 
@@ -164,7 +164,7 @@ macOS 的 TCC 隐私授权无法通过 SSH 或脚本静默授予，需要在远�
 
 ```bash
 /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
+rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/Library/Application Support/MacBridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 ## 安全模型

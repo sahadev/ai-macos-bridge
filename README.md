@@ -138,11 +138,11 @@ macOS TCC privacy permissions cannot be granted silently over SSH or scripts. Do
   - Screenshots: `~/.local/state/macbridge/state/screenshots/`
   - Artifacts: `~/.local/state/macbridge/artifacts/`
 - Remote Mac:
-  - LaunchAgent agent script: `~/.local/share/macbridge/agent.sh`
+  - LaunchAgent agent script: `~/Library/Application Support/MacBridge/agent.sh`
   - LaunchAgent app: `~/Applications/MacBridge Agent.app`
   - LaunchAgent plist: `~/Library/LaunchAgents/com.macbridge.agent.plist`
   - Agent log: `~/Library/Logs/macbridge-agent.log`
-  - Agent identity: `~/.local/state/macbridge/agent-id`
+  - Agent identity: `~/Library/Application Support/MacBridge/state/agent-id`
 
 ## Environment variables
 
@@ -164,7 +164,7 @@ Start options: `--port`, `--host`, `--public-url`, `--tunnel <user@host>`, `--ss
 
 ```bash
 /bin/launchctl bootout gui/$(id -u)/com.macbridge.agent 2>/dev/null
-rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/.local/share/macbridge" "$HOME/Applications/MacBridge Agent.app"
+rm -rf "$HOME/Library/LaunchAgents/com.macbridge.agent.plist" "$HOME/Library/Application Support/MacBridge" "$HOME/Applications/MacBridge Agent.app"
 ```
 
 ## Security model
